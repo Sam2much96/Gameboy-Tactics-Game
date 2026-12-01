@@ -1,20 +1,20 @@
 [gd_scene format=3 uid="uid://c5gvpceiyhxb8"]
 
 [ext_resource type="Texture2D" uid="uid://cmsnniere3il6" path="res://character/16x16_gameboy_tileset_1.png" id="1_ig7tw"]
-[ext_resource type="Script" uid="uid://cetvlu5u4ot0f" path="res://scripts/tile_map.gd" id="2_0xm2m"]
+[ext_resource type="Script" uid="uid://cetvlu5u4ot0f" path="res://scripts/core/tile_map.gd" id="2_0xm2m"]
 [ext_resource type="Texture2D" uid="uid://ch67afetg7yyl" path="res://character/16x16_gameboy_animation.png" id="3_1bvp3"]
 [ext_resource type="PackedScene" uid="uid://csm8hry834d6w" path="res://Music.tscn" id="4_1bvp3"]
-[ext_resource type="Script" uid="uid://mw7vdd6oan7f" path="res://scripts/player_unit.gd" id="5_punit"]
-[ext_resource type="Script" uid="uid://tanh82tdbbaw" path="res://scripts/enemy_unit.gd" id="6_eunit"]
+[ext_resource type="Script" uid="uid://mw7vdd6oan7f" path="res://scripts/core/player_unit.gd" id="5_punit"]
+[ext_resource type="Script" uid="uid://tanh82tdbbaw" path="res://scripts/core/enemy_unit.gd" id="6_eunit"]
 [ext_resource type="Texture2D" uid="uid://b8cqdkcbrphac" path="res://weapons/weapons.png" id="6_ycdy4"]
 [ext_resource type="Texture2D" uid="uid://cn14vfths8jym" path="res://character/Enemy1.png" id="7_enemy"]
 [ext_resource type="Texture2D" uid="uid://catsw766c8av0" path="res://weapons/treasure_chest.png" id="7_w48qg"]
-[ext_resource type="Script" uid="uid://vo6ugaeo462g" path="res://scripts/UI.gd" id="8_4c57u"]
-[ext_resource type="Script" uid="uid://cbm4ak8r7824m" path="res://scripts/battle_manager.gd" id="8_bmgr"]
+[ext_resource type="Script" uid="uid://vo6ugaeo462g" path="res://scripts/ui/ui_panel.gd" id="8_4c57u"]
+[ext_resource type="Script" uid="uid://cbm4ak8r7824m" path="res://scripts/battle/battle_manager.gd" id="8_bmgr"]
 [ext_resource type="Theme" uid="uid://b1mvfcinrk3hc" path="res://GameboyTheme.tres" id="9_dg77c"]
-[ext_resource type="PackedScene" uid="uid://brstf0b1e8jvb" path="res://helpers/pointers.tscn" id="9_efxa6"]
-[ext_resource type="Script" uid="uid://cceair7x6gd1x" path="res://scripts/dialogue.gd" id="11_dg77c"]
-[ext_resource type="Script" uid="uid://c8cch5oy73h7o" path="res://scripts/weapon_fx.gd" id="12_wfx"]
+[ext_resource type="PackedScene" uid="uid://brstf0b1e8jvb" path="res://scenes/pointer.tscn" id="9_efxa6"]
+[ext_resource type="Script" uid="uid://cceair7x6gd1x" path="res://scripts/ui/dialogue.gd" id="11_dg77c"]
+[ext_resource type="Script" uid="uid://c8cch5oy73h7o" path="res://scripts/core/weapon_fx.gd" id="12_wfx"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ig7tw"]
 texture = ExtResource("1_ig7tw")
@@ -218,7 +218,6 @@ position = Vector2(34, 10)
 texture = ExtResource("7_enemy")
 hframes = 4
 script = ExtResource("6_eunit")
-grid_pos = Vector2i(7, 7)
 
 [node name="Enemy2" type="Sprite2D" parent="." unique_id=1963079709]
 texture_filter = 2
@@ -226,7 +225,6 @@ position = Vector2(67, 36)
 texture = ExtResource("7_enemy")
 hframes = 4
 script = ExtResource("6_eunit")
-grid_pos = Vector2i(7, 7)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1417517611]
 position = Vector2(80, 80)
