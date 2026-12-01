@@ -19,7 +19,7 @@ static func collect_enemies(host: Node) -> Array[EnemyUnit]:
 ## Gives the player and every enemy a unique, walkable starting cell. A
 ## start_cell copied from a UnitStats resource is respected unless it is
 ## off-grid, already taken, or sits on solid terrain (rock/water in the
-## randomly chosen map); in that case the unit is nudged to the nearest free
+## current map); in that case the unit is nudged to the nearest free
 ## cell instead of stacking or spawning inside an obstacle. The player is
 ## placed first so it always has priority.
 static func resolve_start_positions(

@@ -18,6 +18,8 @@ extends Camera2D
 func _ready() -> void:
 	_fit_grid()
 	get_viewport().size_changed.connect(_fit_grid)
+	if grid != null:
+		grid.board_changed.connect(_fit_grid)
 
 func _fit_grid() -> void:
 	if grid == null:
@@ -31,8 +33,16 @@ func _fit_grid() -> void:
 	# Camera2D.zoom is "screen pixels per world unit", so the zoom that fits
 	# the larger axis (in world units) is the smaller of the two ratios.
 	var fit := minf(view.x / extent.x, view.y / extent.y)
+	# Pixel art only stays crisp at whole-number zoom: a fractional zoom like
+	# 5.4 draws some texels 5 screen pixels wide and others 6, which smears
+	# sprites. Round down to the largest integer that still fits; only fall
+	# back to the fractional fit when the board can't fit even at 1x.
+	if fit >= 1.0:
+		fit = floorf(fit)
 	zoom = Vector2(fit, fit)
-	position = board.get_center()
+	# Keep the camera on whole world pixels so texels line up with screen
+	# pixels instead of straddling them.
+	position = board.get_center().round()
 
 ## World-space rectangle actually occupied by the painted board, taken from
 ## the TileMap rather than assuming cells start at (0, 0) or that the board
@@ -42,7 +52,7 @@ func _fit_grid() -> void:
 func _board_bounds() -> Rect2:
 	var used := grid.get_used_rect()
 	if used.size == Vector2i.ZERO:
-		return Rect2(Vector2.ZERO, TacticsGrid.board_size_px())
+		return Rect2(Vector2.ZERO, grid.board_size_px())
 
 	var cell_size := grid.cell_size_px()
 

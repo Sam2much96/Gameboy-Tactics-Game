@@ -146,8 +146,29 @@ and finds a route with `pathfinding/astar.c`'s hand-rolled heap-based A*
 coordinates into `16x16_gameboy_tileset_1.png`, registered one-by-one in the
 TileSet embedded in `scenes/main.tscn` (`N:0/0 = 0` lines — each `N` is an
 atlas column that has to be explicitly registered before `set_cell()` can
-use it). Current values: grass = tile 0, cursor = tile 9, path highlight =
-tile 18 (the last tile in the strip, 19 tiles total, indices 0–18).
+use it). Current values: grass = (0,0), cursor = (9,0), path highlight =
+(18,0). The image is a 450x64 sheet: row 0 is the original strip (columns
+10–17 hold the window frames and menu hand that the 8x8 UI atlases cut, so
+they are not registered as 16x16 tiles), and rows 1–2 are terrain tiles, all
+registered so they can be painted. `magic_1_fx.png` (6 frames of 16x16) is
+the MAGIC hit effect, played on the target by the `MagicFx` node.
+
+**Maps and progression.** Each battle is fought on a map from `Map/` (the
+folder is `maps_dir` in `resources/scene_paths.tres`): a TileMap scene cut
+from the same tileset. The `LevelProgress` autoload lists the folder in
+file-name order and remembers which map the run is on; START on the title
+screen resets it to the first. `BattleManager._ready()` hands the current map
+to `TacticsGrid.load_map()`, which paints it with its top-left cell moved to
+(0, 0) and makes its extent the playable board (`board_size`); cells a map
+leaves empty are not walkable, and neither are tiles with a collision polygon
+on physics layer 0 of `resources/terrain_tileset.tres` — the one TileSet the
+battle grid and every map share. Which tiles block (water, cliffs, hedges, tree
+trunks, crystals, bushes, cacti) is edited there, in the TileSet editor's
+Paint > Physics Layer 0; `TacticsGrid.is_walkable()` reads it and the A* grid
+marks those cells solid. The camera reframes on `board_changed`. Winning
+a map that is not the last announces `MAP N OF M CLEAR` and reloads the battle
+scene on the next map (`BattleOutcome.next_map()`); winning the last one plays
+the GAME WON ending.
 
 ## 4. Characters — `scripts/core/unit.gd`, `scripts/core/player_unit.gd`, `scripts/core/enemy_unit.gd`
 

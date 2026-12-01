@@ -2,7 +2,8 @@ class_name TacticsGrid
 extends TileMap
 
 # Grid system: cursor + pathfinding.
-# Grid dimensions intentionally stay at Godot's existing 10x10 (not GB's 15x15).
+# The playable board is the loaded map's extent (see load_map()); without a
+# map it is a GRID_SIZE x GRID_SIZE grass field.
 
 const GRID_SIZE := 10
 
@@ -16,8 +17,8 @@ const CELL_PX := 16
 static func grid_to_world(cell: Vector2i) -> Vector2:
 	return Vector2(cell.x * CELL_PX + CELL_PX / 2.0, cell.y * CELL_PX + CELL_PX / 2.0)
 
-static func board_size_px() -> Vector2:
-	return Vector2(GRID_SIZE, GRID_SIZE) * CELL_PX
+func board_size_px() -> Vector2:
+	return Vector2(board_size) * CELL_PX
 
 ## Read back the cell size actually painted by this TileMap. After _ready()
 ## this equals CELL_PX; using the TileSet's own value keeps the framing code
@@ -29,7 +30,14 @@ func cell_size_px() -> Vector2:
 
 const TILE_GRASS := Vector2i(0, 0)
 const TILE_CURSOR := Vector2i(9, 0)
-const TILE_PATH := Vector2i(18, 0)  # last tile in 16x16_gameboy_tileset_1.png
+const TILE_PATH := Vector2i(18, 0)  # solid dark tile in 16x16_gameboy_tileset_1.png
+
+## The TileSet's atlas source for the tileset image (the only source).
+const TILE_SOURCE := 0
+
+## Physics layer of resources/terrain_tileset.tres that marks blocking tiles:
+## a tile with a collision polygon on it cannot be walked on or pathed through.
+const COLLISION_LAYER := 0
 
 ## TileMap layers: 0 is the ground fill, 1 is the cursor/path overlay.
 const BASE_LAYER := 0
@@ -40,6 +48,11 @@ const CURSOR_REPEAT_DELAY := 0.16  # mirrors GB's INPUT_DELAY key-repeat feel
 #signals emitted to battle_manager.gd for consumption
 signal confirm_pressed(cell: Vector2i)
 signal cursor_moved(cell: Vector2i)
+## Emitted when load_map() replaces the board, so the camera can reframe it.
+signal board_changed
+
+## Playable board size in cells, from cell (0, 0). Set by load_map().
+var board_size := Vector2i(GRID_SIZE, GRID_SIZE)
 
 ## Set to false while a menu/UI panel has focus, to suppress grid input —
 ## mirrors GB's main() only reading d-pad/A for the grid when ui_visible == 0.
@@ -57,24 +70,71 @@ func _ready() -> void:
 	if tile_set != null:
 		tile_set.tile_size = Vector2i(CELL_PX, CELL_PX)
 
-	for x in GRID_SIZE:
-		for y in GRID_SIZE:
-			set_cell(BASE_LAYER, Vector2i(x, y), 0, TILE_GRASS, 0)
+	for x in board_size.x:
+		for y in board_size.y:
+			set_cell(BASE_LAYER, Vector2i(x, y), TILE_SOURCE, TILE_GRASS, 0)
 
-	_astar.region = Rect2i(0, 0, GRID_SIZE, GRID_SIZE)
 	_astar.cell_shape = AStarGrid2D.CELL_SHAPE_SQUARE
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-	_astar.update()
+	_rebuild_astar()
 
 	_redraw_overlay()
 
-func is_within_grid(cell: Vector2i) -> bool:
-	return cell.x >= 0 and cell.y >= 0 and cell.x < GRID_SIZE and cell.y < GRID_SIZE
+## Resizes pathfinding to the board and makes its unpainted cells solid.
+func _rebuild_astar() -> void:
+	_astar.region = Rect2i(Vector2i.ZERO, board_size)
+	_astar.update()
+	for x in board_size.x:
+		for y in board_size.y:
+			var cell := Vector2i(x, y)
+			_astar.set_point_solid(cell, not is_walkable(cell))
 
-## Every cell is grass today; keep this hook generic so future terrain types
-## (water, walls, ...) only need to change here, mirroring GB's is_walkable().
+## Paints a map scene (a TileMap cut from the same tileset, as in Map/) onto
+## the ground layer in place of the plain grass fill, and makes the map's
+## extent the playable board. The map is moved so its top-left painted cell is
+## (0, 0), wherever it was drawn in its own scene; cells it leaves empty
+## inside that rectangle are not walkable. A tile the map uses that this
+## TileSet has not registered yet is registered on the fly, so new tiles
+## painted in a map need no change here. Animated tiles (the waterfall and lake
+## water) keep animating, as their frames live in the shared TileSet.
+func load_map(map_scene: PackedScene) -> void:
+	var map := map_scene.instantiate() as TileMap
+	if map == null:
+		push_error("%s is not a TileMap scene" % map_scene.resource_path)
+		return
+	var used := map.get_used_rect()
+	clear_layer(BASE_LAYER)
+	var atlas := tile_set.get_source(TILE_SOURCE) as TileSetAtlasSource
+	for cell in map.get_used_cells(0):
+		# A coordinate inside an animated tile (one of its later frames) maps
+		# to that tile, so the animation plays rather than failing.
+		var coords := atlas.get_tile_at_coords(map.get_cell_atlas_coords(0, cell))
+		if coords == Vector2i(-1, -1):
+			coords = map.get_cell_atlas_coords(0, cell)
+			atlas.create_tile(coords)
+		set_cell(BASE_LAYER, cell - used.position, TILE_SOURCE, coords, 0)
+	map.free()
+
+	board_size = used.size
+	_rebuild_astar()
+	cursor_cell = Vector2i.ZERO
+	path_cells = []
+	_redraw_overlay()
+	board_changed.emit()
+
+func is_within_grid(cell: Vector2i) -> bool:
+	return Rect2i(Vector2i.ZERO, board_size).has_point(cell)
+
+## A board cell is walkable when the map painted a tile there and that tile
+## has no collision shape in the TileSet (water, cliffs, crystals, ...). Which
+## tiles block is data: paint or erase their collision in
+## resources/terrain_tileset.tres (TileSet editor, Paint > Physics Layer 0).
+## Mirrors GB's is_walkable().
 func is_walkable(cell: Vector2i) -> bool:
-	return is_within_grid(cell)
+	if not is_within_grid(cell):
+		return false
+	var data := get_cell_tile_data(BASE_LAYER, cell)
+	return data != null and data.get_collision_polygons_count(COLLISION_LAYER) == 0
 
 ## 4-directional A* from `from` to `to`. `blockers` (other units' occupied
 ## cells) are temporarily treated as solid so units can't path through each
@@ -128,11 +188,11 @@ func adjacent_cell_near(
 ## in `occupied`. Used once in BattleSetup.resolve_start_positions() to
 ## un-stack a freshly duplicated enemy that still shares its original's
 ## exact start_cell. Falls back to `near` itself if the grid is somehow
-## completely full (never happens on a 10x10 board with a handful of units).
+## completely full (never happens on a map with a handful of units).
 func find_free_cell(near: Vector2i, occupied: Array[Vector2i]) -> Vector2i:
 	if is_walkable(near) and near not in occupied:
 		return near
-	for radius in range(1, GRID_SIZE * 2):
+	for radius in range(1, maxi(board_size.x, board_size.y) * 2):
 		for dx in range(-radius, radius + 1):
 			for dy in range(-radius, radius + 1):
 				if max(abs(dx), abs(dy)) != radius:
@@ -235,9 +295,7 @@ func _set_cursor(cell: Vector2i) -> void:
 ## overlay layer in one pass: clear everything, then restamp path + cursor.
 ## Not cursor-only — it is "whatever should currently be highlighted".
 func _redraw_overlay() -> void:
-	for x in GRID_SIZE:
-		for y in GRID_SIZE:
-			erase_cell(OVERLAY_LAYER, Vector2i(x, y))
+	clear_layer(OVERLAY_LAYER)
 	for i in range(1, path_cells.size()):
-		set_cell(OVERLAY_LAYER, path_cells[i], 0, TILE_PATH, 0)
-	set_cell(OVERLAY_LAYER, cursor_cell, 0, TILE_CURSOR, 0)
+		set_cell(OVERLAY_LAYER, path_cells[i], TILE_SOURCE, TILE_PATH, 0)
+	set_cell(OVERLAY_LAYER, cursor_cell, TILE_SOURCE, TILE_CURSOR, 0)

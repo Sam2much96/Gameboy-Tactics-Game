@@ -11,6 +11,7 @@ var _grid: TacticsGrid
 var _ui_panel: UIPanel
 var _dialogue: DialogueUI
 var _weapon_fx: WeaponFx
+var _magic_fx: MagicFx
 
 
 func _init(
@@ -19,7 +20,8 @@ func _init(
 	grid: TacticsGrid,
 	ui_panel: UIPanel,
 	dialogue: DialogueUI,
-	weapon_fx: WeaponFx
+	weapon_fx: WeaponFx,
+	magic_fx: MagicFx
 ) -> void:
 	_player = player
 	_enemies = enemies
@@ -27,6 +29,7 @@ func _init(
 	_ui_panel = ui_panel
 	_dialogue = dialogue
 	_weapon_fx = weapon_fx
+	_magic_fx = magic_fx
 
 
 ## Walks the player toward `cell`. Returns false when the click is already on
@@ -94,10 +97,10 @@ func _attack_range(is_magic: bool) -> int:
 ## recomputing the combat rules.
 func _resolve_attack(target: EnemyUnit, is_magic: bool) -> int:
 	_player.face_towards(target.grid_pos)
-	# weapons.png is a sword — only the physical ATTACK gets the swing effect;
-	# MAGIC has no matching art yet, so it keeps just the state-hold from
-	# play_attack() rather than showing a sword for a spell.
-	if not is_magic:
+	# ATTACK swings the sword at the player; MAGIC bursts on the target.
+	if is_magic:
+		_magic_fx.play_at(target.position)
+	else:
 		_weapon_fx.play_swing(_player.position, _player.facing)
 
 	var damage: int = (

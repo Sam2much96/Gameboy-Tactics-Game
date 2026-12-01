@@ -17,6 +17,7 @@ enum TurnState { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER }
 @onready var grid_map: TacticsGrid = $TileMap
 @onready var player: PlayerUnit = $Player
 @onready var weapon_fx: WeaponFx = $Weapon
+@onready var magic_fx: MagicFx = $MagicFx
 @onready var ui_panel: UIPanel = $WindowLayer/UI_Menu
 @onready var dialogue: DialogueUI = $WindowLayer/Dialogue_UI
 
@@ -38,6 +39,9 @@ var state: TurnState = TurnState.PLAYER_TURN
 var _has_moved: bool = false
 
 func _ready() -> void:
+	var map := LevelProgress.current_map()
+	if map != null:
+		grid_map.load_map(map)
 	enemies = BattleSetup.collect_enemies(self)
 	BattleSetup.resolve_start_positions(player, enemies, grid_map)
 
@@ -45,9 +49,11 @@ func _ready() -> void:
 	add_child(_fade)
 	_fade.snap_opaque()
 
-	_actions = BattleActions.new(player, enemies, grid_map, ui_panel, dialogue, weapon_fx)
+	_actions = BattleActions.new(player, enemies, grid_map, ui_panel, dialogue, weapon_fx, magic_fx)
 	_enemy_ai = EnemyAI.new(enemies, player, grid_map, weapon_fx)
-	_outcome = BattleOutcome.new(self, dialogue, _fade, scene_paths.title_scene)
+	_outcome = BattleOutcome.new(
+		self, dialogue, _fade, scene_paths.title_scene, scene_paths.battle_scene
+	)
 
 	grid_map.confirm_pressed.connect(_on_confirm_pressed)
 	ui_panel.action_chosen.connect(_on_action_chosen)
@@ -108,7 +114,14 @@ func _handle_player_attack(is_magic: bool) -> void:
 		return
 
 	if Combat.all_enemies_defeated(enemies):
-		await _end_battle("GAME WON")
+		# Each map won moves the run on to the next one; only winning the
+		# last map wins the game.
+		var cleared := LevelProgress.map_index + 1
+		if LevelProgress.advance():
+			state = TurnState.GAME_OVER
+			await _outcome.next_map("MAP %d OF %d CLEAR" % [cleared, LevelProgress.map_count()])
+		else:
+			await _end_battle("GAME WON")
 		return
 	_start_enemy_turn()
 

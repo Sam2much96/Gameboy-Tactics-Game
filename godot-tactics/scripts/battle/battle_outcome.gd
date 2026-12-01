@@ -14,15 +14,29 @@ var _host: Node
 var _dialogue: DialogueUI
 var _fade: FadeOverlay
 var _title_scene_path: String
+var _battle_scene_path: String
 
 
 func _init(
-	host: Node, dialogue: DialogueUI, fade: FadeOverlay, title_scene_path: String
+	host: Node,
+	dialogue: DialogueUI,
+	fade: FadeOverlay,
+	title_scene_path: String,
+	battle_scene_path: String
 ) -> void:
 	_host = host
 	_dialogue = dialogue
 	_fade = fade
 	_title_scene_path = title_scene_path
+	_battle_scene_path = battle_scene_path
+
+
+## A map won but not the last one: announce it and show the result
+## illustration like any win, then reload the battle scene, which builds
+## itself on LevelProgress's next map.
+func next_map(message: String) -> void:
+	await _dialogue.announce(message)
+	await _show_result_then(_battle_scene_path)
 
 
 ## `defeated` is whichever side just hit 0 HP — null for the WON case, since
@@ -32,14 +46,17 @@ func finish(message: String, defeated: Unit = null) -> void:
 	if defeated:
 		await defeated.play_defeat()
 	await _dialogue.announce(message)
+	await _show_result_then(_title_scene_path)
 
-	# Win or loss, the same end-of-session illustration is shown full-screen
-	# for RESULT_SCREEN_TIME seconds, then the usual white fade takes it back
-	# to the title screen.
+
+## Every outcome, a won map included, shows the same illustration
+## full-screen for RESULT_SCREEN_TIME seconds; then the usual white fade takes
+## the game to `scene_path` (the title screen, or the battle on the next map).
+func _show_result_then(scene_path: String) -> void:
 	var result := ResultScreen.new()
 	_host.add_child(result)
 	await result.show_result()
 	await _host.get_tree().create_timer(RESULT_SCREEN_TIME).timeout
 
 	await _fade.fade_out()
-	_host.get_tree().change_scene_to_file(_title_scene_path)
+	_host.get_tree().change_scene_to_file(scene_path)

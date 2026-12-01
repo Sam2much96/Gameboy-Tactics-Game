@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lbwi8dfotxlx"
-path="res://.godot/imported/gameboy_titlescreen.jpg-d29b120523d7c6d7ce36b8eb5b8df8de.ctex"
+uid="uid://c10jn5tgppkf1"
+path="res://.godot/imported/magic_1_fx.png-193e68b0329897fbae87eabc2f213755.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/gameboy_titlescreen.jpg"
-dest_files=["res://.godot/imported/gameboy_titlescreen.jpg-d29b120523d7c6d7ce36b8eb5b8df8de.ctex"]
+source_file="res://character/magic_1_fx.png"
+dest_files=["res://.godot/imported/magic_1_fx.png-193e68b0329897fbae87eabc2f213755.ctex"]
 
 [params]
 

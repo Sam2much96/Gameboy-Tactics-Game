@@ -17,23 +17,9 @@
 [ext_resource type="Script" uid="uid://c8cch5oy73h7o" path="res://scripts/core/weapon_fx.gd" id="12_wfx"]
 [ext_resource type="Script" uid="uid://bwgdoq0wxyu2v" path="res://scripts/camera/battle_camera.gd" id="13_cam"]
 [ext_resource type="Resource" path="res://resources/enemy2_stats.tres" id="14_enemy2"]
-
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ig7tw"]
-texture = ExtResource("1_ig7tw")
-0:0/0 = 0
-1:0/0 = 0
-2:0/0 = 0
-3:0/0 = 0
-4:0/0 = 0
-5:0/0 = 0
-6:0/0 = 0
-7:0/0 = 0
-8:0/0 = 0
-9:0/0 = 0
-18:0/0 = 0
-
-[sub_resource type="TileSet" id="TileSet_0xm2m"]
-sources/0 = SubResource("TileSetAtlasSource_ig7tw")
+[ext_resource type="Texture2D" uid="uid://c10jn5tgppkf1" path="res://character/magic_1_fx.png" id="16_magic"]
+[ext_resource type="Script" path="res://scripts/core/magic_fx.gd" id="17_mfx"]
+[ext_resource type="TileSet" path="res://resources/terrain_tileset.tres" id="terrain_ts"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_vivmo"]
 texture = ExtResource("1_ig7tw")
@@ -191,7 +177,7 @@ sources/0 = SubResource("TileSetAtlasSource_efxa6")
 script = ExtResource("8_bmgr")
 
 [node name="TileMap" type="TileMap" parent="." unique_id=2142254483]
-tile_set = SubResource("TileSet_0xm2m")
+tile_set = ExtResource("terrain_ts")
 format = 2
 layer_1/name = "Layer1"
 script = ExtResource("2_0xm2m")
@@ -225,6 +211,12 @@ texture = ExtResource("15_boss")
 hframes = 4
 script = ExtResource("6_eunit")
 stats = ExtResource("14_enemy2")
+
+[node name="MagicFx" type="Sprite2D" parent="." unique_id=1730215546]
+texture_filter = 1
+texture = ExtResource("16_magic")
+hframes = 6
+script = ExtResource("17_mfx")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1417517611 node_paths=PackedStringArray("grid")]
 script = ExtResource("13_cam")
