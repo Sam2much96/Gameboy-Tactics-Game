@@ -25,20 +25,14 @@
 #define CELL_OAM_Y(gy) ((uint8_t)((gy) * CELL_PX + 16u))
 
 // ─────────────────────────────────────────────
-// TILE TYPE ENUM
-// Replaces the Godot string "Type": "Grass"
-// Using an enum is cheaper than storing strings on the Game Boy
+// CELL DATA
+// Godot's Dic[cell]["Type"], now read from the current map: each cell's
+// flags are its 16x16 tile's TILE_FLAGS entry (Maps/tile_atlas.h).
 // ─────────────────────────────────────────────
-
-typedef enum
-{
-    TILE_GRASS = 1, // corresponds to Dic[cell]["Type"] = "Grass"
-    // add TILE_WATER, TILE_MOUNTAIN, etc. here later
-} TileType;
 
 typedef struct
 {
-    TileType type; // what kind of tile this cell is
+    uint8_t flags; // TILE_SOLID etc. — see Maps/tile_atlas.h
 } Cell;
 
 extern Cell grid[GRID_W][GRID_H];
@@ -47,9 +41,14 @@ extern Cell grid[GRID_W][GRID_H];
 extern uint8_t cursor_x;
 extern uint8_t cursor_y;
 
-/* Fill grid[][] with grass and draw it to the BKG layer. */
-void grid_init(void);
+/* Load a map (MAP_W x MAP_H 16x16 tile indices into Tileset[], see
+   Maps/maps.h): fill grid[][] from the tile atlas.  grid_draw() then
+   paints it to BKG. */
+void grid_init(const uint8_t *map);
 void grid_draw(void);
+
+/* 1 if no solid terrain is in the cell (units aren't checked here). */
+uint8_t grid_cell_walkable(uint8_t gx, uint8_t gy);
 
 uint8_t grid_in_bounds(int8_t x, int8_t y);
 

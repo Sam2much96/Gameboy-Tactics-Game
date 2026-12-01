@@ -9,8 +9,8 @@
   Format               : Gameboy 4 color.
   Compression          : None.
   Counter              : None.
-  Tile size            : 8 x 8
-  Tiles                : 0 to 30
+  Tile size            : 16 x 16
+  Tiles                : 0 to 16
 
   Palette colors       : None.
   SGB Palette          : None.
@@ -22,10 +22,14 @@
 
 */
 
+#ifndef __tileset_h_INCLUDE
+#define __tileset_h_INCLUDE
 
 /* Bank of tiles. */
 #define TilesetBank 0
 /* Start of tile array. */
-extern unsigned char Tileset[];
+extern const unsigned char Tileset[];
+
+#endif
 
 /* End of TILESET.H */

@@ -1,0 +1,128 @@
+class_name BattleManager
+extends Node2D
+
+## Turn-based battle orchestrator. Owns the turn state machine and wires the
+## battle scene's signals. The individual rules live in separate scripts:
+## BattleSetup (initial roster/placement), BattleActions (player movement and
+## attacks), EnemyAI (enemy turn) and BattleOutcome (end-of-battle sequence).
+## This keeps the manager focused on "whose turn is it, and what happens next"
+## rather than packing every combat detail into one file.
+
+enum TurnState { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER }
+
+## Scene transition targets, authored in resources/scene_paths.tres rather
+## than as path literals in code.
+@export var scene_paths: ScenePaths = preload("res://resources/scene_paths.tres")
+
+@onready var grid_map: TacticsGrid = $TileMap
+@onready var player: PlayerUnit = $Player
+@onready var weapon_fx: WeaponFx = $Weapon
+@onready var ui_panel: UIPanel = $WindowLayer/UI_Menu
+@onready var dialogue: DialogueUI = $WindowLayer/Dialogue_UI
+
+## Any number of EnemyUnit siblings under the scene root — not a single
+## hardcoded $Enemy — discovered in _ready() rather than @onready-bound to
+## one path. This is what lets the scene just be duplicated (Enemy2,
+## Enemy3, ...) instead of needing a script change per enemy added.
+var enemies: Array[EnemyUnit] = []
+
+var _fade: FadeOverlay
+var _actions: BattleActions
+var _enemy_ai: EnemyAI
+var _outcome: BattleOutcome
+var state: TurnState = TurnState.PLAYER_TURN
+
+## Movement is the player's one action-enabling step per turn. Reset when a
+## new player turn begins, set once a move actually lands, so closing the
+## panel and clicking another cell cannot move the unit a second time.
+var _has_moved: bool = false
+
+func _ready() -> void:
+	enemies = BattleSetup.collect_enemies(self)
+	BattleSetup.resolve_start_positions(player, enemies, grid_map)
+
+	_fade = FadeOverlay.new()
+	add_child(_fade)
+	_fade.snap_opaque()
+
+	_actions = BattleActions.new(player, enemies, grid_map, ui_panel, dialogue, weapon_fx)
+	_enemy_ai = EnemyAI.new(enemies, player, grid_map, weapon_fx)
+	_outcome = BattleOutcome.new(self, dialogue, _fade, scene_paths.title_scene)
+
+	grid_map.confirm_pressed.connect(_on_confirm_pressed)
+	ui_panel.action_chosen.connect(_on_action_chosen)
+	ui_panel.opened.connect(_on_panel_opened)
+	ui_panel.closed.connect(_on_panel_closed)
+
+	await _fade.fade_in()
+
+## ui_panel (UIPanel, ui_panel.gd) owns its own open/close input handling — see
+## its class doc — so this only reacts to the result: suppress grid input
+## for as long as it's open or animating, and refresh its stats display
+## with current data right as it opens.
+func _on_panel_opened() -> void:
+	ui_panel.update_stats(player)
+	grid_map.input_enabled = false
+
+func _on_panel_closed() -> void:
+	grid_map.input_enabled = true
+
+func _on_confirm_pressed(cell: Vector2i) -> void:
+	if state != TurnState.PLAYER_TURN or ui_panel.is_open or _has_moved:
+		return
+
+	state = TurnState.BUSY
+	var moved := await _actions.move_player(cell)
+	if not moved:
+		state = TurnState.PLAYER_TURN
+		return
+
+	_has_moved = true
+	state = TurnState.PLAYER_TURN
+	# The move is the player's one action-enabling step each turn — open the
+	# battle panel automatically right after it lands so Attack/Magic/End
+	# turn are one click away, instead of requiring a separate manual
+	# menu_toggle press every time.
+	ui_panel.open()
+
+func _on_action_chosen(action: String) -> void:
+	if state != TurnState.PLAYER_TURN:
+		return
+	match action:
+		MenuCommands.ATTACK:
+			await _handle_player_attack(false)
+		MenuCommands.MAGIC:
+			await _handle_player_attack(true)
+		MenuCommands.END_TURN:
+			ui_panel.close()
+			_start_enemy_turn()
+
+## Runs one player attack action and advances the turn only if it succeeded.
+## A failed attempt (out of range, not enough MP) leaves the panel open so the
+## player can pick something else.
+func _handle_player_attack(is_magic: bool) -> void:
+	state = TurnState.BUSY
+	var acted := await _actions.player_attack(is_magic)
+	if not acted:
+		state = TurnState.PLAYER_TURN
+		return
+
+	if Combat.all_enemies_defeated(enemies):
+		await _end_battle("GAME WON")
+		return
+	_start_enemy_turn()
+
+func _start_enemy_turn() -> void:
+	state = TurnState.ENEMY_TURN
+	await _enemy_ai.run_turn()
+	if not player.is_alive():
+		await _end_battle("GAME OVER", player)
+		return
+	_has_moved = false
+	state = TurnState.PLAYER_TURN
+
+## Delegates the presentation/transition sequence to BattleOutcome; this
+## manager only owns the terminal turn state.
+func _end_battle(message: String, defeated: Unit = null) -> void:
+	state = TurnState.GAME_OVER
+	await _outcome.finish(message, defeated)

@@ -2,17 +2,20 @@
 
 #include "grid.h"
 #include "../UI/ui_text.h"   /* TILE_BASE, SELECTOR_TILE_BASE, CURSOR_* */
+#include "../Maps/maps.h"
+#include "../Maps/tile_atlas.h"
 
 _Static_assert(GRID_W == ASTAR_GRID_W && GRID_H == ASTAR_GRID_H,
     "grid.h and astar.h disagree on the grid size");
 
 #define INPUT_DELAY 10
 
+_Static_assert(MAP_W == GRID_W && MAP_H == GRID_H,
+    "a map must have one tile per grid cell");
+
 // Tile indices are absolute VRAM positions (see ui_text.h's VRAM layout).
-#define GRASS_TILE          (TILE_BASE + 1)
-#define EMPTY_TILE          (TILE_BASE + 0)
 /* Selector[1] = path-highlight BKG tile */
-#define PATH_HIGHLIGHT_TILE (SELECTOR_TILE_BASE + 1)
+#define PATH_HIGHLIGHT_TILE ((uint8_t)(SELECTOR_TILE_BASE + 1u))
 
 // ─────────────────────────────────────────────
 // THE GRID — equivalent to Godot's Dic{}
@@ -32,27 +35,39 @@ static const unsigned char cursor_corner[16] = {
     0x80,0x00, 0x80,0x00, 0x80,0x00, 0x80,0x00,
 };
 
+static const uint8_t *cur_map;   // MAP_W x MAP_H 16x16 tile indices
+
+/* 16x16 Tileset[] tile in one cell. */
+static uint8_t map_tile(uint8_t gx, uint8_t gy)
+{
+    return cur_map[gy * MAP_W + gx];
+}
+
 // ─────────────────────────────────────────────
 // grid_init()
-// Populates grid[][] with default cell data.
-// Equivalent to Godot's _ready() loop:
-//   for x in GridSize / for y in GridSize
-//     Dic[cell] = { "Type": "Grass", ... }
+// Equivalent to Godot's _ready() loop that filled Dic[cell], but the cell
+// data now comes from the map and the tile atlas instead of "Grass".
 // ─────────────────────────────────────────────
 
-void grid_init(void)
+void grid_init(const uint8_t *map)
 {
     /* Selector[1] = path-highlight — must be loaded via set_bkg_data so the
        BKG layer reads it from the correct tile bank. */
     set_bkg_data(PATH_HIGHLIGHT_TILE, 1, Selector + 16u);
 
+    cur_map = map;
     for (uint8_t y = 0; y < GRID_H; y++)
     {
         for (uint8_t x = 0; x < GRID_W; x++)
         {
-            grid[x][y].type = TILE_GRASS;
+            grid[x][y].flags = tile_flags(map_tile(x, y));
         }
     }
+}
+
+uint8_t grid_cell_walkable(uint8_t gx, uint8_t gy)
+{
+    return !(grid[gx][gy].flags & TILE_SOLID);
 }
 
 // Fill one 16×16 cell (2×2 BKG tiles) with a single tile index.
@@ -63,15 +78,18 @@ static void fill_cell(uint8_t gx, uint8_t gy, uint8_t t)
     set_bkg_tiles(GRID_ORIGIN_X + gx * 2u, GRID_ORIGIN_Y + gy * 2u, 2u, 2u, tiles);
 }
 
+// Redraw one cell from its 16x16 map tile.  Tileset[] sits at VRAM
+// TILE_BASE with each 16x16 tile stored as 4 sub-tiles in GBTD's order:
+// top-left, bottom-left, top-right, bottom-right.
 void grid_restore_cell(uint8_t gx, uint8_t gy)
 {
-    // Map TileType → tileset index
-    // Extend this switch when adding new terrain types
-    switch (grid[gx][gy].type)
-    {
-    case TILE_GRASS: fill_cell(gx, gy, GRASS_TILE); break;
-    default:         fill_cell(gx, gy, EMPTY_TILE); break;
-    }
+    uint8_t tiles[4];
+    uint8_t base = TILE_BASE + map_tile(gx, gy) * 4u;
+    tiles[0] = base + 0u;   /* top-left     */
+    tiles[1] = base + 2u;   /* top-right    */
+    tiles[2] = base + 1u;   /* bottom-left  */
+    tiles[3] = base + 3u;   /* bottom-right */
+    set_bkg_tiles(GRID_ORIGIN_X + gx * 2u, GRID_ORIGIN_Y + gy * 2u, 2u, 2u, tiles);
 }
 
 void grid_highlight_cell(uint8_t gx, uint8_t gy)
@@ -116,15 +134,15 @@ void grid_clear_path(const AStarPos *path, uint8_t len)
 }
 
 // ── A* walkability callback ───────────────────────────────────────────────
-// Returns 1 if the tile at (x,y) can be entered: terrain must be walkable
-// (extend this when new TileTypes are added) and no unit may stand there.
+// Returns 1 if the tile at (x,y) can be entered: no solid terrain (from the
+// tile atlas) and no unit standing there.
 static const AStarPos *path_blockers;
 static uint8_t         path_blocker_count;
 
 static uint8_t path_walkable(uint8_t x, uint8_t y)
 {
     uint8_t i;
-    if (grid[x][y].type != TILE_GRASS) return 0u;
+    if (!grid_cell_walkable(x, y)) return 0u;
     for (i = 0u; i < path_blocker_count; i++)
         if (path_blockers[i].x == x && path_blockers[i].y == y) return 0u;
     return 1u;

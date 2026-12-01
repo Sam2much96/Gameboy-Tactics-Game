@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ScenePaths" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/scene_paths.gd" id="1_paths"]
+
+[resource]
+script = ExtResource("1_paths")
+title_scene = "res://scenes/title_screen.tscn"
+battle_scene = "res://scenes/main.tscn"
+settings_scene = "res://scenes/settings.tscn"

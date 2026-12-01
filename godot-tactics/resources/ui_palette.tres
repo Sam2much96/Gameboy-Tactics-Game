@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UIPalette" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/ui_palette.gd" id="1_palette"]
+
+[resource]
+script = ExtResource("1_palette")
+fade_color = Color(1, 1, 1, 1)
+click_flash_color = Color(1, 1, 0.4, 1)
+button_rest_color = Color(1, 1, 1, 1)
+result_backdrop_color = Color(0.21960784, 0.40784314, 0.3137255, 1)

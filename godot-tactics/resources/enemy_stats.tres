@@ -1,10 +1,13 @@
-[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitStats" format=3 uid="uid://drkrpgwo2ik86"]
 
-[ext_resource type="Script" path="res://scripts/unit_stats.gd" id="1_stats"]
+[ext_resource type="Script" uid="uid://ct7p1o5prsscr" path="res://scripts/core/unit_stats.gd" id="1_stats"]
 
 [resource]
 script = ExtResource("1_stats")
 max_hp = 8
 atk = 4
 def = 1
-max_mp = 0
+magic_range = 0
+magic_cost = 0
+magic_damage = 0
+start_cell = Vector2i(7, 7)

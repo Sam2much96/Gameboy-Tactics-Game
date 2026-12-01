@@ -1,6 +1,6 @@
 # Godot Tactics — Codebase Guide (read against the Game Boy build)
 
-This document explains every script in `godot-tactics/` by walking through what
+This document explains every script under `scripts/` by walking through what
 it does and which part of the GBDK/C build in `src/` it corresponds to. Read it
 alongside the actual files — it points at specific functions rather than
 repeating their bodies.
@@ -13,44 +13,74 @@ battle menu, and a title screen — but its battle menu is an unfinished stub
 (`main.c` has a literal `/* TODO: act on ui_menu_idx */`) and its enemy
 (`struct GameCharacter enemy;` in `main.c`) is declared but never set up.
 
-`godot-tactics/` re-implements the same systems in GDScript, one file per
-system, and then **finishes the battle system for real** — HP/ATK/DEF/MP,
-an actual opponent, a full turn loop, win/lose — since that's what GB never
-got around to. Where GB is silent or incomplete, Godot had to make a design
-call; those calls are called out explicitly below and in `## 8`.
+`godot-tactics/` re-implements the same systems in GDScript and then
+**finishes the battle system for real** — HP/ATK/DEF/MP, an actual opponent,
+a full turn loop, win/lose — since that's what GB never got around to. Where
+GB is silent or incomplete, Godot had to make a design call; those calls are
+called out explicitly below and in `## 8`.
 
-Everything in `godot-tactics/*.gd` is flat (no subfolders), matching how the
-project was already laid out before this work started.
+Files are grouped by responsibility so related code sits together:
+
+| Directory | Contents |
+|---|---|
+| `scripts/core/` | Grid, units and the shared helpers every scene uses (`TacticsGrid`, `Unit`/`PlayerUnit`/`EnemyUnit`, `UnitStats`, `UIPalette`, `ScenePaths`, `WeaponFx`, `InputActions`, `MenuCommands`) |
+| `scripts/battle/` | The battle scene's turn loop and its helpers (`BattleManager`, `BattleSetup`, `BattleActions`, `EnemyAI`, `BattleOutcome`, `Combat`) |
+| `scripts/camera/` | World cameras (`BattleCamera`, which frames the whole board) |
+| `scripts/ui/` | The shared WindowLayer panel bases and their concrete panels (`WindowPanel`, `SlidingPanel`, `UIPanel`, `DialogueUI`), plus the fade and result overlays |
+| `scripts/title/` | The title scene's menu and mouse pointer |
+| `scenes/` | All scenes (`main.tscn`, `title_screen.tscn`, `music.tscn`, `pointer.tscn`) |
+| `resources/` | Data resources: unit stats (including ranges, magic and start cells), UI palette, scene paths and the shared `gameboy_theme.tres` theme |
+
+`scripts/battle/combat.gd` holds pure battle queries. Movement, attack and
+magic ranges/costs are per-unit `UnitStats` fields, so each .tres resource
+controls its own unit without constants in the battle scripts.
 
 ## 2. File map
 
 | Godot file | GB equivalent(s) | System |
 |---|---|---|
-| `tile_map.gd` (class `TacticsGrid`) | `src/main.c` (`grid[][]`, `handle_input()`, `draw_cursor()`, `init_overlay()`) + `src/pathfinding/astar.c` | Grid, cursor, pathfinding |
-| `unit.gd` (class `Unit`) | `src/characters/player_character.c` (`struct GameCharacter`) | Shared base for any grid-bound character |
-| `player_unit.gd` (class `PlayerUnit`) | `src/characters/player.c`, `player_anim.c` | Player movement + animation |
-| `scripts/enemy_unit.gd` (class `EnemyUnit`) | `src/main.c`'s unused `enemy` variable | Opponent + simple AI (new — GB never built this) |
-| `scripts/unit_stats.gd` (class `UnitStats`) | none — GB's numbers were hardcoded UI text, not data | `Resource` type backing `resources/player_stats.tres`/`enemy_stats.tres` — see `## 4` |
-| `scripts/weapon_fx.gd` (class `WeaponFx`) | none — GB has no attack VFX at all | Shared sword-swing effect for both sides' physical attacks — see `## 5b` |
-| `UI.gd` (class `UIPanel`) | `src/UI/UI.c`, `ui_text.c`, `ui_pointer.c`, `main.c`'s `UI_ANIM_SHOWING`/`UI_ANIM_HIDING` | Tile-painted MAGIC/ATTACK/END panel — stats, result HUD, real combat wiring — see `## 5` |
-| `scripts/dialogue.gd` (class `DialogueUI`) | none — GB has no equivalent ambient status display | Short system announcements (e.g. move-range cap) + manual toggle, both slide from the bottom — see `## 5b` |
-| `scripts/battle_manager.gd` (class `BattleManager`) | `src/main.c`'s stub battle-menu handling | Turn loop, movement range, combat math, win/lose (new) |
-| `fade_overlay.gd` (class `FadeOverlay`) | `src/main.c` (`fadeout()`, `fadein()`) | Screen transitions |
-| `title_screen.gd` | `src/titlescreen/titlescreen.c` (`run_titlescreen()`) | Title menu, keyboard/mouse selection |
-| `title_screen_pointer.gd` (`helpers/pointers.tscn`) | `src/UI/ui_pointer.c` (`UIPointer`) | Mouse-following pointer — reused on the title screen *and* in `main.tscn`'s UI panel |
-| `Music.tscn` (pre-existing, untouched) | `src/gbt_player.c/.s` (tracker playback engine) | Background music |
+| `scripts/core/tile_map.gd` (class `TacticsGrid`) | `src/main.c` (`grid[][]`, `handle_input()`, `draw_cursor()`, `init_overlay()`) + `src/pathfinding/astar.c` | Grid, cursor, pathfinding |
+| `scripts/core/unit.gd` (class `Unit`) | `src/characters/player_character.c` (`struct GameCharacter`) | Shared base for any grid-bound character |
+| `scripts/core/player_unit.gd` (class `PlayerUnit`) | `src/characters/player.c`, `player_anim.c` | Player movement + animation |
+| `scripts/core/enemy_unit.gd` (class `EnemyUnit`) | `src/main.c`'s unused `enemy` variable | Opponent + simple AI (new — GB never built this) |
+| `scripts/core/unit_stats.gd` (class `UnitStats`) | none — GB's numbers were hardcoded UI text, not data | `Resource` type backing the per-unit `.tres` files (stats, ranges, magic, start cell) — see `## 4` |
+| `scripts/core/ui_palette.gd` (class `UIPalette`) | none | Code-driven UI colours (fade, button flash/rest, result backdrop), backed by `resources/ui_palette.tres` |
+| `scripts/core/scene_paths.gd` (class `ScenePaths`) | none | Title/battle transition targets, backed by `resources/scene_paths.tres` |
+| `scripts/battle/combat.gd` (class `Combat`) | none — GB never resolved combat | Pure static helpers: grid distance, nearest living enemy, enemy occupancy, defeat check |
+| `scripts/core/input_actions.gd` (class `InputActions`) | none | Single definition of every custom input-action name used by gameplay; the key bindings themselves live in `project.godot` |
+| `scripts/core/menu_commands.gd` (class `MenuCommands`) | none | Shared names for the battle-menu commands, so the button list and dispatcher cannot drift apart |
+| `scripts/ui/window_panel.gd` (class `WindowPanel`) | none | Shared `TileMap` base for the two WindowLayer panels: matches the world camera's zoom and measures painted height in one place |
+| `scripts/ui/sliding_panel.gd` (class `SlidingPanel`) | none | Shared slide-in/out animation and `opened`/`closed` signals for both WindowLayer panels |
+| `scripts/core/weapon_fx.gd` (class `WeaponFx`) | none — GB has no attack VFX at all | Shared sword-swing effect for both sides' physical attacks — see `## 5b` |
+| `scripts/ui/ui_panel.gd` (class `UIPanel`) | `src/UI/UI.c`, `ui_text.c`, `ui_pointer.c`, `main.c`'s `UI_ANIM_SHOWING`/`UI_ANIM_HIDING` | Tile-painted MAGIC/ATTACK/END panel — action buttons, stats display and menu toggle — see `## 5` |
+| `scripts/ui/dialogue.gd` (class `DialogueUI`) | none — GB has no equivalent ambient status display | Short system announcements (e.g. move-range cap) + manual toggle, both slide from the bottom — see `## 5b` |
+| `scripts/battle/battle_setup.gd` (class `BattleSetup`) | none | Battle-scene setup: discovers enemies and resolves overlapping start cells |
+| `scripts/battle/battle_actions.gd` (class `BattleActions`) | none — GB never resolved combat | Player movement, ATTACK/MAGIC rules and action feedback |
+| `scripts/battle/enemy_ai.gd` (class `EnemyAI`) | none — GB never built an enemy | Enemy-turn movement and attacks |
+| `scripts/battle/battle_outcome.gd` (class `BattleOutcome`) | none | Win/lose presentation, result illustration and return to title |
+| `scripts/battle/battle_manager.gd` (class `BattleManager`) | `src/main.c`'s stub battle-menu handling | Turn-state orchestrator: wires signals and delegates to the battle helpers |
+| `scripts/ui/fade_overlay.gd` (class `FadeOverlay`) | `src/main.c` (`fadeout()`, `fadein()`) | Screen transitions |
+| `scripts/ui/result_screen.gd` (class `ResultScreen`) | none | Full-screen win/lose illustration shown before the return to the title screen |
+| `scripts/title/title_screen.gd` | `src/titlescreen/titlescreen.c` (`run_titlescreen()`) | Title menu, keyboard/mouse selection |
+| `scripts/title/title_screen_pointer.gd` (`scenes/pointer.tscn`) | `src/UI/ui_pointer.c` (`UIPointer`) | Mouse-following pointer — reused on the title screen *and* in `scenes/main.tscn`'s UI panel |
+| `scenes/music.tscn` (pre-existing, untouched) | `src/gbt_player.c/.s` (tracker playback engine) | Background music |
 
-`main.tscn` wires `tile_map.gd`, `unit.gd`/`player_unit.gd`/`enemy_unit.gd`,
-`UI.gd`, `dialogue.gd`, `weapon_fx.gd`, and `battle_manager.gd` together into
-the playable grid. `TItleScreen.tscn` + `title_screen.gd` is the separate
-title scene. Character/tile art now lives under `character/`, weapon/item
-art under `weapons/`, and most gameplay scripts under `scripts/` — `UI.gd`,
-`tile_map.gd`, `unit.gd`, `player_unit.gd`, `fade_overlay.gd`,
-`title_screen.gd`, and `title_screen_pointer.gd` are the exceptions still at
-the project root. Data resources (currently just the two unit-stats `.tres`
-files, `## 4`) live under `resources/`.
+`scenes/main.tscn` wires `scripts/core/tile_map.gd`, `scripts/core/unit.gd`/
+`scripts/core/player_unit.gd`/`scripts/core/enemy_unit.gd`,
+`scripts/ui/ui_panel.gd`/`scripts/ui/dialogue.gd` (both via `scripts/ui/sliding_panel.gd`
+and `scripts/ui/window_panel.gd`), `scripts/core/weapon_fx.gd`, and
+`scripts/battle/battle_manager.gd` together into the playable grid.
+`scenes/title_screen.tscn` + `scripts/title/title_screen.gd` is the separate title scene.
+Scene transitions are loaded from the `ScenePaths` resource
+(`resources/scene_paths.tres`) rather than path literals in code. Art still lives in its existing per-kind folders (`character/` for
+character/tile art, `weapons/` for weapon/item art, `art/` for title/result
+illustrations, `UI/` for pointer images), while scripts are grouped under
+`scripts/core/`, `scripts/battle/`, `scripts/camera/`, `scripts/ui/` and `scripts/title/`,
+scenes under `scenes/`, and data resources (the unit-stats `.tres` files,
+`## 4`, plus `ui_palette.tres`, `scene_paths.tres` and `gameboy_theme.tres`)
+under `resources/`.
 
-## 3. Grid, cursor & pathfinding — `tile_map.gd`
+## 3. Grid, cursor & pathfinding — `scripts/core/tile_map.gd`
 
 **GB side:** `main.c` keeps a `Cell grid[GRID_SIZE][GRID_SIZE]` (15x15), moves
 a cursor sprite with `handle_input()` (d-pad only, with `INPUT_DELAY` repeat),
@@ -60,45 +90,66 @@ and finds a route with `pathfinding/astar.c`'s hand-rolled heap-based A*
 **Godot side (`TacticsGrid`):**
 - Grid stays **10x10** (`GRID_SIZE`), not GB's 15x15 — kept as-is per an
   earlier decision to not change the pre-existing Godot grid size.
-- `_ready()` fills every cell with `TILE_GRASS` on TileMap layer 0.
+- `CELL_PX` and the cell → pixel conversion live only here. `grid_to_world()`
+  and `board_size_px()` are static so `Unit` and `BattleCamera` share the
+  same geometry instead of duplicating `* 16 + 8` or the board extent.
+  `_ready()` also applies `CELL_PX` to this TileMap's `TileSet`, so the scene
+  no longer carries a second copy of the cell size; `cell_size_px()` reads
+  the TileSet's real value back for the camera.
+- `_ready()` fills `BASE_LAYER` with the plain grass tile paint. Terrain
+  variety was tried in an earlier Maps pass but removed by the user, so the
+  board is currently uniform grassland in every battle.
+- The board uses two TileMap layers: `BASE_LAYER` holds the grass and
+  `OVERLAY_LAYER` holds the cursor/path highlight.
+- `is_walkable()` is currently an in-bounds check only; the hook is kept so
+  terrain types (water, walls, ...) can make specific cells solid later.
 - The cursor is **one shared `cursor_cell`**, driven by *both* input paths
   (GB only has the d-pad):
   - Mouse: `_unhandled_input`'s `InputEventMouseMotion` branch calls
     `local_to_map(get_local_mouse_position())`.
-  - Keyboard: `_process()` polls `ui_left/right/up/down` every frame, with
-    `CURSOR_REPEAT_DELAY` (0.16s) reproducing GB's `INPUT_DELAY` key-repeat
-    feel via `_try_move_cursor()`.
-- Confirming a destination — GB's A button — is `ui_accept` **or** a left
-  mouse click (`InputEventMouseButton`, `MOUSE_BUTTON_LEFT`); a click sets the
-  cursor and confirms in the same event, so it works even without a prior
-  hover. Both paths emit the `confirm_pressed(cell)` signal; `battle_manager.gd`
-  is the only listener and decides what to do with it (see `## 6`).
+  - Keyboard: `_process()` polls the `cursor_left/right/up/down` actions
+    (`InputActions` constants, bound to the arrow keys in `project.godot`)
+    every frame, with `CURSOR_REPEAT_DELAY` (0.16s) reproducing GB's
+    `INPUT_DELAY` key-repeat feel via `_try_move_cursor()`.
+- Confirming a destination — GB's A button — is the `confirm` action **or** a
+  left mouse click (`InputEventMouseButton`, `MOUSE_BUTTON_LEFT`); a click
+  sets the cursor and confirms in the same event, so it works even without a
+  prior hover. Both paths emit the `confirm_pressed(cell)` signal;
+  `battle_manager.gd` is the only listener and decides what to do with it
+  (see `## 6`).
 - Pathfinding uses Godot's built-in `AStarGrid2D` instead of porting GB's
   custom heap A*, with `diagonal_mode = DIAGONAL_MODE_NEVER` to keep the same
-  4-directional movement. `compute_path_for(from, to, blockers)` temporarily
-  marks `blockers` (the other unit's cell) solid so units can't path through
-  each other, mirroring what GB's `is_walkable()` callback plus its own
-  occupancy logic would need to do.
-- `show_path()` / `clear_path()` draw/erase `TILE_PATH` on layer 1 along the
-  route — this is GB's `draw_path_tiles()`/`clear_path_tiles()`. `_redraw_overlay()`
-  clears the whole layer-1 grid and redraws path + cursor tiles together,
+  4-directional movement. `compute_path_for(from, to, blockers, max_steps)`
+  temporarily marks `blockers` (the other unit's cell) solid so units can't
+  path through each other, mirroring what GB's `is_walkable()` callback plus
+  its own occupancy logic would need to do. The optional `max_steps` cap is
+  how both sides share one per-turn movement limit instead of each caller
+  slicing the path itself.
+- `show_path()` / `clear_path()` draw/erase `TILE_PATH` on `OVERLAY_LAYER`
+  along the route — this is GB's `draw_path_tiles()`/`clear_path_tiles()`.
+  `_redraw_overlay()` clears the whole overlay grid and redraws path + cursor
+  tiles together,
   same blunt-but-simple approach the original (pre-rewrite) `tile_map.gd` used
   for its mouse-hover highlight.
 - `input_enabled` is the equivalent of GB's `if (!ui_visible)` guard around
   grid input in `main()`'s loop — `battle_manager.gd` sets it `false` while the
-  battle menu (`UI.gd`, `## 5`) is open.
-- `is_walkable()` always returns true today (every cell is grass) but exists
-  as an explicit hook — same intent as the `// add TILE_WATER, TILE_MOUNTAIN,
-  etc. here later` comment in GB's `main.c`.
+  battle menu (`ui_panel.gd`, `## 5`) is open.
+- `is_walkable()` returns true for every in-bounds cell today;
+  `adjacent_cell_near()` and `find_free_cell()` use the same predicate, so
+  adding terrain types later will also keep enemies and spawn placement off
+  solid cells.
+- `compute_path_for()` temporarily marks unit-occupied cells solid and then
+  clears only the blockers it added, so a unit's own cell can't stay solid
+  after the path is computed.
 
 **Tile indices** (`TILE_GRASS`, `TILE_CURSOR`, `TILE_PATH`) are atlas
-coordinates into `16x16_gameboy_tileset_1.png`, registered one-by-one in
-`main.tscn`'s `TileSetAtlasSource` (`N:0/0 = 0` lines — each `N` is an atlas
-column that has to be explicitly registered before `set_cell()` can use it).
-Current values: grass = tile 0, cursor = tile 9, path highlight = tile 18
-(the last tile in the strip, 19 tiles total, indices 0–18).
+coordinates into `16x16_gameboy_tileset_1.png`, registered one-by-one in the
+TileSet embedded in `scenes/main.tscn` (`N:0/0 = 0` lines — each `N` is an
+atlas column that has to be explicitly registered before `set_cell()` can
+use it). Current values: grass = tile 0, cursor = tile 9, path highlight =
+tile 18 (the last tile in the strip, 19 tiles total, indices 0–18).
 
-## 4. Characters — `unit.gd`, `player_unit.gd`, `enemy_unit.gd`
+## 4. Characters — `scripts/core/unit.gd`, `scripts/core/player_unit.gd`, `scripts/core/enemy_unit.gd`
 
 **GB side:** `player_character.c` defines `struct GameCharacter` (sprite IDs +
 position only — no stats, since GB's UI numbers were hardcoded). `player.c`
@@ -118,10 +169,9 @@ machine: direction (`DIR_DOWN/LEFT/RIGHT/UP`) × state (`ANIM_IDLE/WALK/ATTACK`)
   combat far enough to need a defeat animation): flickers `visible` off/on
   `DEFEAT_FLASH_COUNT` times, ends hidden. Lives here rather than on either
   subclass since both `PlayerUnit` and `EnemyUnit` need it —
-  `battle_manager.gd`'s `_end_battle()` (`## 6`) calls it on whichever unit
-  just hit 0 HP.
+  `BattleOutcome.finish()` (`## 6`) calls it on whichever unit just hit 0 HP.
 - `PlayerUnit` (extends `Unit`) reimplements `player_anim.c`'s table as
-  `DIR_FRAME` (a `Dir → hframe index` dict) plus `set_state()`. **Important:**
+  `DIR_FRAME` (a `Dir → hframe index` dict). **Important:**
   GB's own `WALK_FRAME_COUNT`/`ATTACK_FRAME_COUNT` are both `1`, and both
   point at the same `GBTD_IDLE_*` indices — i.e. GB doesn't actually have
   walk/attack animation frames yet, it just aliases idle. `PlayerUnit` does
@@ -137,23 +187,23 @@ machine: direction (`DIR_DOWN/LEFT/RIGHT/UP`) × state (`ANIM_IDLE/WALK/ATTACK`)
 - `EnemyUnit` (extends `Unit`) is the enemy GB *declared* (`struct
   GameCharacter enemy;` in `main.c`) but never initialized, drew, or gave
   behavior to. It reuses the same direction/step-tween pattern as
-  `PlayerUnit` but without an animation-state table (no idle/walk/attack
-  split — just a facing frame), since GB left nothing to mirror here beyond
-  the bare character struct.
+  `PlayerUnit` — just a facing frame, no idle/walk/attack split — since GB
+  left nothing to mirror here beyond the bare character struct.
 - **Stats are data, not code.** `PlayerUnit`/`EnemyUnit` no longer hardcode
-  `max_hp`/`atk`/`def`/`max_mp` as literals in `_ready()` — each has
-  `@export var stats: UnitStats`, a custom `Resource` type
-  (`scripts/unit_stats.gd`) preloaded from a standalone `.tres` file
-  (`resources/player_stats.tres`, `resources/enemy_stats.tres`), and
-  `_ready()` just copies `stats.max_hp` etc. into the real fields. The
-  `.tres` files are plain text and editable directly — in the Inspector, a
-  text editor, or any other process — without touching GDScript.
-  `@export` also means a specific scene instance can override `stats` with
-  a different resource via the Inspector if ever needed, while still
-  defaulting to the shared file. No GB equivalent — GB's numbers were
-  hardcoded UI text (`ui_write_text()`), not a data structure at all.
+  `max_hp`/`atk`/`def`/`max_mp`, their movement/attack/magic ranges or
+  costs, or their starting cell — each has `@export var stats: UnitStats`,
+  a custom `Resource` type (`scripts/core/unit_stats.gd`) preloaded from a
+  standalone `.tres` file (`resources/player_stats.tres`,
+  `resources/enemy_stats.tres`, `resources/enemy2_stats.tres`), and
+  `_ready()` copies those fields into the real unit. The `.tres` files are
+  plain text and editable directly — in the Inspector, a text editor, or
+  any other process — without touching GDScript. `@export` also means a
+  specific scene instance can override `stats` with a different resource
+  via the Inspector; the second enemy uses `enemy2_stats.tres` this way so
+  both enemies get distinct start cells. No GB equivalent — GB's numbers
+  were hardcoded UI text (`ui_write_text()`), not a data structure at all.
 
-## 5. Battle menu — `UI.gd`
+## 5. Battle menu — `scripts/ui/ui_panel.gd`
 
 **GB side:** `UI/UI.c` is a static 20x18 Window-layer tilemap for the panel
 background. `UI/ui_text.c` draws characters onto the Window a cell at a time
@@ -166,37 +216,44 @@ change because nothing was ever wired up to update them.
 
 **Godot side:** this used to be two separate, duplicate systems —
 `battle_menu.gd` (a code-built `Panel`, the only one actually wired into
-combat) and `UI.gd` (a hand-painted `TileMap` panel, closer to GB's real
+combat) and `ui_panel.gd` (a hand-painted `TileMap` panel, closer to GB's real
 Window-layer art but purely cosmetic). `battle_menu.gd` and its scene node
-are now deleted; `UI.gd` absorbed everything from it that was actually load-
-bearing. `WindowLayer/UI_Menu` is a real `TileMap` painted with 8x8 tiles
+are now deleted; `scripts/ui/ui_panel.gd` owns the tile-painted panel and emits
+`action_chosen`, while `BattleActions` owns the combat rules and
+`BattleManager` forwards the signal. `WindowLayer/UI_Menu` is a real
+`TileMap` painted with 8x8 tiles
 cut from `16x16_gameboy_tileset_1.png` (`TileSetAtlasSource_efxa6`,
 `texture_region_size = Vector2i(8, 8)`), with `Attack`/`Magic`/`End turn`
 `Button`s laid out on top via a child `VBoxContainer`.
 
-**Sizing & slide.** `_match_camera_zoom()` sets this node's own `scale` to
-match the active `Camera2D`'s zoom (`Vector2(8, 8)` in `main.tscn`) —
+**Sizing & slide.** `WindowPanel._match_camera_zoom()` (shared base for this
+panel and `DialogueUI`) sets the node's own `scale` to
+match the active `Camera2D`'s zoom (derived by `BattleCamera` in
+`scripts/camera/battle_camera.gd` — ~`3.86` at the default 1152×648 viewport) —
 needed because `WindowLayer` is a `CanvasLayer`, which renders in raw screen
 pixels and ignores the camera's zoom entirely; without this the panel's 8x8
 tiles would render at native size next to the zoomed-in grid and look tiny.
-The slide then reads its own painted size back with `get_used_rect().size *
-tile_set.tile_size` (scaled by the applied `scale.y`) so the distance always
+The slide then reads its own painted size back via
+`SlidingPanel._panel_height()` / `WindowPanel._painted_height()`
+(`get_used_rect().size * tile_set.tile_size`, scaled by the applied `scale.y`) so the distance always
 matches whatever's actually drawn, and `menu_toggle` slides the whole node
 — tiles and buttons together — between shown/hidden positions with a
 `Tween`, mirroring `UI_ANIM_SHOWING`/`HIDING` as a plain slide rather than
 GB's row-by-row reveal.
 
-**Signals.** `UIPanel` (this file's `class_name`) emits `opened` the instant
-SELECT is pressed (before the slide-in even finishes, so nothing can happen
-mid-animation) and `closed` only once fully hidden again, plus
-`action_chosen(action: String)` when a button is pressed. `battle_manager.gd`
-listens to all three: `opened`/`closed` suppress grid input and refresh the
-stats display (`## 6`), `action_chosen` is what actually resolves combat —
-this is the wiring `battle_menu.gd` used to own.
+**Signals.** `SlidingPanel` (shared base for this panel and `DialogueUI`)
+emits `opened` the instant SELECT is pressed (before the slide-in even
+finishes, so nothing can happen mid-animation) and `closed` only once fully
+hidden again. `UIPanel` adds `action_chosen(action: String)` when a button is
+pressed. `battle_manager.gd` listens to all three: `opened`/`closed` suppress
+grid input and refresh the stats display (`## 6`), while `action_chosen` is
+forwarded to `BattleActions` to resolve combat — this is the wiring
+`battle_menu.gd` used to own.
 
 **Buttons.** `_buttons` (`$VBoxContainer/{Button,Button2,Button3}`) are
 wired to `_on_option_pressed(index)`, one shared handler rather than three
-separate ones, matched to `ACTIONS := ["attack", "magic", "end"]` by index.
+separate ones, matched by index to `MenuCommands.ACTIONS` (`attack`,
+`magic`, `end`) — the same constants `BattleManager` matches on.
 Every press calls `_dialogue.announce(button.text)` — a direct sibling
 reference (`$"../Dialogue_UI"`, `## 5b`) rather than routing through
 `battle_manager.gd`, since all that's needed is the button's own display
@@ -205,43 +262,45 @@ don't literally match it anyway (`"end"` vs `"End turn"`). An earlier
 version used `print_debug(button.text)` here, which only ever showed up in
 the editor's Output panel, not in-game — this is what "connect the buttons
 to print their names" turned into once that was pointed out. Also flashes
-the button (`_flash_button()` tints it `CLICK_FLASH_COLOR` then eases back
-to white — a guaranteed-visible click reaction regardless of theme, since
+the button (`_flash_button()` tints it with the `UIPalette` click-flash
+colour then eases back to its resting colour — a guaranteed-visible click
+reaction regardless of theme, since
 these are `flat = true` buttons) and emits `action_chosen`. **It does not
-close itself unconditionally** — `close()` is a public method `battle_manager.gd` calls
-only after an action actually succeeds (see `## 6`); a failed attempt (out
-of range, not enough MP) needs to leave the panel open so the player can
-pick something else, same as `battle_menu.gd` originally did. (An earlier
+close itself unconditionally** — `close()` (inherited from `SlidingPanel`) is a
+public method `BattleActions` calls only after an action actually succeeds
+(see `## 6`); a failed attempt (out of range, not enough MP) needs to leave
+the panel open so the player can pick something else, same as
+`battle_menu.gd` originally did. (An earlier
 version of this file *did* always close on any press — that was correct
 only while the buttons had no real logic to fail; once real combat
 resolution was wired in, "always close" would have hidden failure feedback.)
 `open()` mirrors `close()` (guarded the same way: only acts if not already
-open/mid-slide) and lets `battle_manager.gd` show the panel programmatically
+open/mid-slide) and lets `BattleManager` show the panel programmatically
 — used to auto-open it right after the player's move lands (`## 6`) instead
 of only ever responding to a manual `menu_toggle` press.
 
 **Keyboard navigation** is native Godot `Button` focus, not a hand-rolled
 index/pointer system: the buttons' `focus_neighbor_top`/`focus_neighbor_bottom`
-(wired directly in `main.tscn`) chain them together, so arrow keys move
+(wired directly in `scenes/main.tscn`) chain them together, so arrow keys move
 focus and `ui_accept` (Enter/Space) activates whichever one has it —
-`GameboyTheme.tres` supplies the focus/pressed styling. `_slide_in()` grabs
+`resources/gameboy_theme.tres` supplies the focus/pressed styling. `_on_slide_in_finished()` grabs
 focus on the first button so this works immediately on open without a prior
 Tab or click.
 
-**Stats.** `update_stats()`/`flash_message()` are what `ui_write_text()`'s
-numbers *should* have been if GB had wired them to real data.
-`_hp_label`/`_atk_label`/`_def_label`/`_mp_label` are no longer built in
-code — they're `@onready` references to hand-placed `Label`/`Label2`/
-`Label3`/`Label4` under a scene-authored `VBoxContainer2` (a sibling of the
-buttons' own `VBoxContainer`, both children of `UI_Menu`), which handles
-their layout itself the same way the buttons' container already did.
-`_message_label` is the one exception still built in code
-(`_build_message_label()`) — `flash_message()`'s short "OUT OF RANGE"/"NOT
-ENOUGH MP" line has no scene-authored equivalent, only the four stats do.
+**Stats.** `update_stats()` is what `ui_write_text()`'s numbers *should*
+have been if GB had wired them to real data. `_hp_label`/`_atk_label`/
+`_def_label`/`_mp_label` are not built in code — they're `@onready`
+references to hand-placed `Label`/`Label2`/`Label3`/`Label4` under a
+scene-authored `VBoxContainer2` (a sibling of the buttons' own
+`VBoxContainer`, both children of `UI_Menu`), which handles their layout
+itself the same way the buttons' container already did. Short status lines
+("OUT OF RANGE"/"NOT ENOUGH MP"/hit reports) all route through
+`DialogueUI.announce()` (`## 5b`), so this panel no longer builds a second
+message label in code at all.
 
 There used to also be a separate `_hud`/`_result_label` (a sibling `Control`
 holding a win/lose text label, shown via `show_result()`) — removed now that
-`battle_manager.gd`'s `_end_battle()` (`## 6`) reports the win/lose result
+`scripts/battle/battle_outcome.gd`'s `BattleOutcome.finish()` (`## 6`) reports the win/lose result
 through the Dialogue UI instead (`dialogue.announce("GAME WON"/"GAME
 OVER")`, `## 5b`), the same mechanism it already uses for per-hit combat
 reports, rather than a second, separate result display. (There also used to
@@ -250,8 +309,13 @@ old `_hud` — removed earlier. `dialogue.gd`/`DialogueUI` briefly grew its
 own equivalent turn label too — also removed; turn indication comes from the
 UI buttons' own state, not a separate text label anywhere.)
 
-**Input action.** `_ensure_menu_toggle_action()` registers `menu_toggle` at
-runtime, bound to **Tab** — matching GB's SELECT conceptually. Tab is also
+**Input actions.** Every custom action (`menu_toggle`, `dialogue_toggle`,
+`cursor_*`, `confirm`) is declared once in `project.godot`'s `[input]`
+section, so it is available in every scene without runtime `InputMap` setup.
+Scripts reference the names through `InputActions` (with `MenuCommands`
+holding the Attack/Magic/End command ids), so handlers and the dispatcher
+share one definition instead of repeating ad-hoc strings. `menu_toggle` is
+bound to **Tab** — matching GB's SELECT conceptually. Tab is also
 Godot's built-in focus-cycle key, and with real `Button` focus navigation
 wired via `focus_neighbor_top`/`bottom` (above), a naively-handled Tab press
 would let a focused button's focus-cycling swallow it at the engine level
@@ -266,7 +330,7 @@ this — disabling button focus entirely, then moving the binding to M —
 both got reverted; this is the fix that keeps Tab *and* survives a focused
 button.)
 
-## 5b. System announcements & attack effects — `dialogue.gd`, `weapon_fx.gd`
+## 5b. System announcements & attack effects — `scripts/ui/dialogue.gd`, `scripts/core/weapon_fx.gd`
 
 Two small systems, both new — GB has no ambient status display and no attack
 VFX at all, so neither has a GB side to compare against.
@@ -285,15 +349,14 @@ that looks for a child of `Dialogue_UI` literally named "WindowLayer", which
 doesn't exist, and fails to resolve.)
 
 `announce()` shows a short-lived status line — the move-range-cap notice
-from `## 6`, and now also `UI.gd`'s Attack/Magic/End turn button presses
-(`## 5`, via a direct sibling reference, not routed through
-`battle_manager.gd`): slides the whole panel up from the **bottom** of the
-screen (`_slide_in()`/`_slide_out()`, mirroring `UI.gd`'s `## 5`
-Tween-between-two-positions approach, but with `_hidden_position` computed
-*below* `_shown_position` instead of above it, since this one enters from
-the opposite edge), holds for `ANNOUNCE_TIME`, then slides back down —
-guarded so an older `announce()` call's delayed hide can't cut off a newer
-message that overwrote it first.
+from `## 6`, and now also `scripts/ui/ui_panel.gd`'s Attack/Magic/End turn button
+presses (`## 5`, via a direct sibling reference, not routed through
+`battle_manager.gd`): uses the inherited `SlidingPanel` slide from the
+**bottom** of the screen (same Tween-between-two-positions approach as
+`UI_Menu`, but with `_hidden_position` computed *below* `_shown_position`
+since this one enters from the opposite edge), holds for `ANNOUNCE_TIME`,
+then slides back down — guarded so an older `announce()` call's delayed hide
+can't cut off a newer message that overwrote it first.
 
 `_shown_position` isn't just the node's raw scene position — it's computed
 by `_compute_shown_position()`. The painted tiles start well down this
@@ -311,12 +374,11 @@ real 1152×648 viewport: content now renders at screen Y 448–640, fully
 inside `[0, 648]`.
 
 It can also be opened/closed manually now, the same way `UI_Menu` is, but on
-its **own key**: `dialogue_toggle` (bound to **D**), self-registered via
-`_ensure_dialogue_toggle_action()` mirroring `UI.gd`'s
-`_ensure_menu_toggle_action()` exactly (own action name, `_input()` +
+its **own key**: `dialogue_toggle` (bound to **D** in `project.godot`'s
+`[input]` section), handled in `_input()` +
 `get_viewport().set_input_as_handled()`, same reasoning as `## 5`'s Tab fix
 even though D isn't a special engine key — consistent defensive pattern
-either way). Deliberately a separate key from `menu_toggle`, not the same
+either way. Deliberately a separate key from `menu_toggle`, not the same
 one, so the battle panel and this status panel can be shown independently
 instead of always sliding together. `_manual_open` tracks whether a
 `dialogue_toggle` press is holding the panel open; `announce()`'s own
@@ -325,12 +387,12 @@ under someone who explicitly opened it — verified directly: triggering
 `announce()` while manually opened leaves the panel open past
 `ANNOUNCE_TIME` instead of auto-closing.
 
-Like `UI.gd`, it calls `_match_camera_zoom()` on itself since it's under the
-same zoom-ignoring `WindowLayer` `CanvasLayer` (`## 5`) — the same fix
-duplicated a second time rather than factored out, which would be worth
-doing if a third UI layer needs it.
+Both panels inherit `_match_camera_zoom()` and the painted-height measurement
+from `WindowPanel`, and the slide animation/`opened`/`closed` signals from
+`SlidingPanel` (which calls `_match_camera_zoom()` in its own `_ready()`), so
+those behaviours are defined once rather than copied per panel.
 
-No turn indicator lives here — `UI.gd` had a `_turn_label` briefly, then
+No turn indicator lives here — `ui_panel.gd` had a `_turn_label` briefly, then
 this file grew its own equivalent right after that one was removed, and
 that got removed too. Turn state is planned to surface through the
 MAGIC/ATTACK/END buttons' own state once end-turn is wired to them directly
@@ -340,8 +402,8 @@ MAGIC/ATTACK/END buttons' own state once end-turn is wired to them directly
 owned by either unit) plays a 2-frame slice of `weapons.png`, positioned
 wherever `play_swing(at_position, direction)` is told to appear. It's a
 shared prop rather than something each `Unit` owns because it's purely
-visual and reused identically for both sides; `battle_manager.gd` (`## 6`)
-is what actually calls it, once per physical attack, at the attacker's
+visual and reused identically for both sides; `BattleActions` and `EnemyAI`
+(`## 6`) call it, once per physical attack, at the attacker's
 position, passing the attacker's own `facing`. Guards against re-triggering
 mid-swing with a simple `_playing` flag; not awaited by its caller, so it
 plays concurrently with whatever else that attack is doing rather than
@@ -357,90 +419,115 @@ facing. Now split into 4 non-overlapping 2-frame swings via
 [4,5], RIGHT: [6,7]}` — each pair starting at that direction's own cardinal
 frame and arcing into the adjacent diagonal, so the sword actually swings
 toward wherever the attacker is facing instead of always doing a full
-rotation. `WeaponFx.Dir`'s DOWN/LEFT/RIGHT/UP ordering (and underlying int
-values) deliberately matches `PlayerUnit.Dir`/`EnemyUnit.Dir`, so either
-unit's `facing` passes straight through as `direction` with no translation
-needed — verified directly (dir 0/1/2/3 in play back frames [0,1]/[2,3]/
+rotation. `Unit.Dir` (DOWN/LEFT/RIGHT/UP) is now the single shared
+direction enum for both `PlayerUnit` and `EnemyUnit`, so either unit's
+`facing` passes straight through to `WeaponFx.play_swing()` as `direction`
+with no translation needed — verified directly (dir 0/1/2/3 in play back frames [0,1]/[2,3]/
 [6,7]/[4,5] respectively, and a real in-range attack with the player facing
 RIGHT correctly played frame 6).
 
-## 6. Turn-based battle — `battle_manager.gd`
+## 6. Turn-based battle — `scripts/battle/battle_manager.gd`
 
 This is the one system with **no real GB counterpart** — `main.c`'s handling
 of `ui_menu_idx` is a literal `/* TODO */`, so everything here is new,
 built per an explicit decision to flesh the battle system out for real rather
 than leave it a stub.
 
+`BattleManager` is deliberately an orchestrator rather than the whole battle
+system. The individual responsibilities live in separate scripts:
+`BattleSetup` (roster discovery and start-cell placement), `BattleActions`
+(player movement and attack rules), `EnemyAI` (enemy turn), and
+`BattleOutcome` (win/lose presentation and return to title). `BattleManager`
+owns only the turn-state machine and the signal wiring between those helpers
+and the scene.
+
 - `TurnState` (`PLAYER_TURN → BUSY → ENEMY_TURN → GAME_OVER`) is the turn
-  loop GB never built. `_ready()` positions `player` on the grid (`PLAYER_START`),
-  creates a `FadeOverlay`, and wires `grid_map.confirm_pressed` /
+  loop GB never built. The player's start cell comes from `start_cell` in
+  `resources/player_stats.tres`, which `PlayerUnit._ready()` copies before
+  `BattleManager._ready()` lays out the battle; `_ready()` asks `BattleSetup`
+  to discover the enemies and resolve their start cells, creates a `FadeOverlay`, builds the `BattleActions`/`EnemyAI`/
+  `BattleOutcome` helpers, and wires `grid_map.confirm_pressed` /
   `ui_panel.action_chosen` / `ui_panel.opened` / `ui_panel.closed` to
   handlers. Note there's no `_unhandled_input`/menu-toggle handling here
-  anymore — `ui_panel` (`UI.gd`) owns opening/closing itself (`## 5`), this
-  file only reacts to the result.
-  - `PLAYER_START` and the `Camera2D` in `main.tscn` need to stay mutually
-    consistent: the camera is positioned/zoomed to frame the battlefield
-    (currently `position = Vector2(80, 80)`, `zoom = Vector2(6, 6)`, chosen
-    to comfortably fit the default `Player`/`Enemy` start cells on the
-    project's real 1152×648 viewport — verified directly, not eyeballed).
-    Moving `PLAYER_START` or any enemy's `grid_pos` (below) significantly,
-    or changing the grid size, can push a unit back out of frame; there's no
-    camera-follow logic, it's a fixed view — worth rechecking manually after
-    adding or repositioning enemies.
+  anymore — `ui_panel` (`scripts/ui/ui_panel.gd`) owns opening/closing itself (`## 5`),
+  this file only reacts to the result.
+  - The `Camera2D` (`BattleCamera` in `scripts/camera/battle_camera.gd`) frames the whole
+    battlefield automatically: it derives `position` (painted-board centre)
+    and `zoom` (fit the TileMap's actual world-space used rect plus a margin
+    into the real viewport) from the grid, and re-fits on viewport resize.
+    Reading the used rect and the tile set's real cell size means a
+    non-square board, a board not starting at cell (0, 0), or a changed tile
+    size still frames the outermost row/column instead of assuming the
+    nominal `board_size_px()` bounds. Its `grid` reference and `margin` are
+    both authored on the `Camera2D` node in `scenes/main.tscn` rather than looked
+    up by a hardcoded
+    sibling name or left as runtime-only defaults, and any
+    unit placed on the board — the player's or an enemy's start cell —
+    stays in frame. It is not follow-based, but it doesn't need to be since
+    the entire 10x10 board is always visible.
 
 **Multiple enemies.** `enemies: Array[EnemyUnit]` replaces what used to be a
-single `@onready var enemy: EnemyUnit = $Enemy` — populated in `_ready()` by
-scanning `get_children()` for anything that `is EnemyUnit`, rather than
-bound to one hardcoded node path. This is specifically what makes
+single `@onready var enemy: EnemyUnit = $Enemy` — populated by
+`BattleSetup.collect_enemies()` scanning `get_children()` for anything that
+`is EnemyUnit`, rather than bound to one hardcoded node path. This is
+specifically what makes
 duplicating the `Enemy` node in the editor (`Enemy2`, `Enemy3`, ...) work
 without any script change: every `EnemyUnit` sibling under the scene root is
 picked up automatically, however many there are.
-  - Each enemy's starting cell comes from its own `grid_pos`, now an
-    `@export` on `Unit` (`## 4`) rather than a single shared constant —
-    `Unit._ready()` already does `position = grid_to_world(grid_pos)`, and
-    since children ready before their parent, that runs *before*
-    `BattleManager._ready()`, so a scene-authored `grid_pos` per enemy just
-    works with no extra plumbing. `main.tscn`'s original `Enemy` node got an
-    explicit `grid_pos = Vector2i(7, 7)` override added to preserve its
-    exact previous start cell (it used to come from the now-removed
-    `ENEMY_START` constant instead).
-  - One case a scene-authored `grid_pos` can't cover on its own: Godot's
-    Ctrl+D duplicate offsets the copy's pixel `position` slightly but *not*
-    by a whole grid cell, so a freshly duplicated enemy silently shares its
-    original's exact `grid_pos` until someone edits it. `_ready()` guards
-    against this: it builds an `occupied` list starting with the player's
-    cell, and for each enemy already in that list (or off-grid), reassigns
-    its `grid_pos` via `_find_free_cell()` — a square-ring search outward
-    from its current cell for the nearest unoccupied one — before appending
-    it and moving to the next. So a blind duplicate-and-run still produces
-    two distinct, playable starting positions; moving the duplicate to a
-    deliberate cell via the Inspector (editing its `grid_pos`) still always
-    wins over the auto-placement, since the guard only triggers on an actual
-    collision.
-  - Combat logic follows: `_nearest_enemy(from)` (nearest living enemy by
-    grid distance, ties broken by array order), `_all_enemies_defeated()`,
-    and `_living_enemy_cells(excluding)` (every living enemy's `grid_pos`,
-    optionally leaving one out) are the shared helpers the rest of this file
-    builds on instead of reading `enemy.grid_pos`/`enemy.is_alive()`
-    directly.
+  - Each enemy's starting cell comes from `start_cell` in its own UnitStats
+    `.tres` (`## 4`) rather than a single shared constant — subclasses copy
+    it into `grid_pos`, and `Unit._ready()` does
+    `position = grid_to_world(grid_pos)` before `BattleManager._ready()`.
+    `scenes/main.tscn` points the two current enemies at distinct resources,
+    `enemy_stats.tres` (`(7, 7)`) and `enemy2_stats.tres` (`(6, 6)`), so the
+    shipped layout is valid without relying on the runtime resolver.
+  - One case per-unit stats can't cover on their own: duplicating an `Enemy`
+    node in the editor also duplicates its `stats` reference, so a freshly
+    duplicated enemy shares its original's `start_cell` until someone points
+    it at a different resource.
+    `BattleSetup.resolve_start_positions()` guards against this: it builds an
+    `occupied` list starting with the player's cell, and for each enemy
+    already in that list (or off-grid), reassigns its `grid_pos` via
+    `grid_map.find_free_cell()` — a square-ring search outward
+    from its current cell for the nearest unoccupied **and walkable** one —
+    before appending it and moving to the next. The player is checked the
+    same way first, so a random map that happens to place rock or water on a
+    unit's authored start cell relocates it instead of spawning it inside an
+    obstacle. This is now a safety net for future
+    duplicate-and-run copies rather than something the shipped two-enemy
+    scene depends on; giving the duplicate a distinct `start_cell` resource
+    still always wins over the auto-placement, since the guard only triggers
+    on an actual collision.
+  - Combat queries live on the pure `Combat` helper (`scripts/battle/combat.gd`):
+    `nearest_enemy(from, enemies)` (nearest living enemy by grid distance,
+    ties broken by array order), `all_enemies_defeated(enemies)`, and
+    `living_enemy_cells(enemies, excluding)` (every living enemy's
+    `grid_pos`, optionally leaving one out). Battle code uses these instead
+    of re-reading `enemy.grid_pos`/`enemy.is_alive()` ad hoc.
 - `_on_panel_opened()`/`_on_panel_closed()` set `grid_map.input_enabled`
   (false/true) and refresh the stats display (`ui_panel.update_stats(player)`
   right as it opens) — this is what stops `TacticsGrid` (`## 3`) from
   accepting clicks/pathing while the menu is up. (An earlier version of this
   recomputed from *two* independently-toggled panels' state, since
-  `battle_menu.gd` and `UI.gd` used to be separate systems that could each be
+  `battle_menu.gd` and `ui_panel.gd` used to be separate systems that could each be
   open; now that they're merged into one, it's back to a direct set.)
-- `_on_confirm_pressed()` is the "move" half of a turn: computes a path with
-  `TacticsGrid.compute_path_for(player.grid_pos, cell, _living_enemy_cells())`
+- `_on_confirm_pressed()` is the "move" half of a turn and delegates the
+  actual move to `BattleActions.move_player()`, which computes a path with
+  `TacticsGrid.compute_path_for(player.grid_pos, cell, Combat.living_enemy_cells(enemies), player.stats.move_range)`
   — every living enemy's cell blocks the player's path, not just one — shows
-  it, walks it, clears it. This is the
+  it, walks it, clears it. A successful move sets `_has_moved`, so closing
+  the panel and clicking another cell cannot move the unit a second time;
+  `_start_enemy_turn()` clears it when the next player turn begins. This is the
   Godot-side equivalent of GB's A-button path/highlight/walk sequence in
   `main()`, just gated by `TurnState` instead of running any time. GB places
-  no cap on path length at all; this now does — `PLAYER_MOVE_RANGE = 4`
-  (new, GB has no movement-range concept to port). A path longer than the
-  cap is **truncated** to the first `PLAYER_MOVE_RANGE` steps rather than the
-  whole move being rejected, so clicking a far cell still moves you as far
-  as allowed instead of doing nothing; `dialogue.announce("MOVED FROM %d,%d
+  no cap on path length at all; this now does — `UnitStats.move_range`
+  from the player's `.tres` (new, GB has no movement-range concept to
+  port; each unit's resource supplies its own).
+  The cap is applied inside `compute_path_for()` rather than by each caller,
+  so a path longer than the cap is **truncated** to the first
+  `stats.move_range` steps rather than the whole move being rejected, while
+  clicking a far cell still moves you as far as allowed instead of doing
+  nothing; `dialogue.announce("MOVED FROM %d,%d
   TO %d,%d" % [...])` (`DialogueUI`, `## 5b`) then reports the move — `from`
   is `path[0]` (the path's own start cell, not a separately-tracked
   variable), `to` is `player.grid_pos` read after `walk_path()` finishes, so
@@ -457,13 +544,17 @@ picked up automatically, however many there are.
   requiring a separate manual `menu_toggle` press every turn. This reuses
   `_on_panel_opened()`'s existing wiring (`## 5`/above) to disable grid input
   the moment it opens, same as if the player had pressed Tab themselves.
-- `_on_action_chosen()` / `_try_player_attack()` is the "act" half — what GB's
-  `/* TODO */` would have needed to become: range checks (`ATTACK_RANGE = 1`,
-  `MAGIC_RANGE = 2`), MP cost (`MAGIC_COST = 3`), and damage
-  (`max(1, atk - def)` for physical, flat `MAGIC_DAMAGE = 8` ignoring `def`
-  for magic). With more than one enemy and no target-picker UI (a
+- `_on_action_chosen()` delegates the "act" half to
+  `BattleActions.player_attack()` — what GB's `/* TODO */` would have needed
+  to become: range checks (`UnitStats.attack_range` / `magic_range`), MP
+  cost (`UnitStats.magic_cost`), and damage (`Combat.physical_damage()` —
+  `max(1, atk - def)` — for physical, flat `UnitStats.magic_damage` ignoring
+  `def` for magic). With
+  more than one enemy and
+no target-picker UI (a
   deliberately separate feature from just surviving multiple enemies, so out
-  of scope here), `_try_player_attack()` auto-targets `_nearest_enemy(player.grid_pos)`
+  of scope here), `BattleActions.player_attack()` auto-targets
+  `Combat.nearest_enemy(player.grid_pos, enemies)`
   — the nearest *living* enemy — the same default most SRPGs fall back to
   without an explicit target selection step; `target == null` (every enemy
   already dead, shouldn't happen mid-battle) bails out with no action. Calls
@@ -483,16 +574,18 @@ picked up automatically, however many there are.
   `await`s `target.play_defeat()` (`## 4`) right there — flashed/hidden the
   moment *that* enemy dies, not deferred to `_end_battle()`, since with
   multiple enemies a kill needs its own feedback whether or not it was the
-  last one standing. `_all_enemies_defeated()` (not "is the enemy dead") is
+  last one standing. `Combat.all_enemies_defeated(enemies)` (not "is the enemy dead") is
   what actually ends the battle.
-- `_start_enemy_turn()` is entirely new: every living enemy in `enemies`
-  acts once, in array order — not simultaneously, so two enemies can never
+- `EnemyAI.run_turn()` (called by `_start_enemy_turn()`) is entirely new:
+  every living enemy in `enemies` acts once, in array order — not
+simultaneously, so two enemies can never
   both path into the same cell at once. Each one paths toward the player if
-  not already adjacent (`_adjacent_cell_near`, picking whichever open
-  neighbor of the player's cell is closest to it), then attacks if in range,
+  not already adjacent (`TacticsGrid.adjacent_cell_near`, picking whichever open
+  neighbor of the player's cell is closest to it, skipping cells occupied by
+  other living enemies or the player), then attacks if in range,
   same per-enemy logic the single-enemy version used to run once. Its path
-  gets the same `ENEMY_MOVE_RANGE = 4` truncation as the player's, and
-  blockers are `_living_enemy_cells(e)` (every *other* living enemy, `e`
+  gets the same per-unit `stats.move_range` cap as the player's, and
+  blockers are `Combat.living_enemy_cells(enemies, e)` (every *other* living enemy, `e`
   left out of its own blocker list) plus the player's cell appended — so an
   enemy later in the loop already treats an earlier one's *new* position as
   solid, the same way it already treats the player's cell as solid. (`+` on
@@ -505,8 +598,9 @@ picked up automatically, however many there are.
   just above, same as the player's). The loop also bails early
   (`if not player.is_alive(): break`) so a second/third enemy doesn't keep
   acting against an already-defeated player.
-- `_end_battle(message, defeated = null)` is the sequence that plays once
-  either the player or every enemy is dead: if `defeated` is passed (always
+- `BattleOutcome.finish(message, defeated = null)` (called by
+  `_end_battle()`) is the sequence that plays once either the player or every
+  enemy is dead: if `defeated` is passed (always
   `player`, for the `GAME OVER` case — there's only ever one player unit),
   `await defeated.play_defeat()` (`## 4`) flickers and hides it right on the
   battlefield first. The `GAME WON` case passes nothing, since — per the
@@ -515,7 +609,8 @@ picked up automatically, however many there are.
   to flash again here. Either way, `await dialogue.announce(message)`
   (`"GAME WON"`/`"GAME OVER"`, `## 5b`) reports the result the same way a
   normal attack does, held for its usual `ANNOUNCE_TIME` and slid away
-  again, and only then does `_fade.fade_out()` + `change_scene_to_packed`
+  again, and only then does `_fade.fade_out()` + `change_scene_to_file` on
+  the title scene from `resources/scene_paths.tres`
   return to the title — reusing `FadeOverlay` the way GB's `main()` reuses
   `fadeout()` between the game and the title screen. An earlier version
   fired a full-screen white fade immediately on defeat with a static
@@ -526,20 +621,25 @@ picked up automatically, however many there are.
 
 ## 7. Fades & title screen
 
-- `fade_overlay.gd`: a full-screen `ColorRect` faded via `Tween` on
+- `scripts/ui/fade_overlay.gd`: a full-screen `ColorRect` faded via `Tween` on
   `color:a`. GB's `fadeout()`/`fadein()` (`main.c`) step `BGP_REG` through
   `0xE4 → 0xF9 → 0xFE → 0xFF` — ending on an **all-white** palette — so this
   fades to white, not black, to match. `snap_opaque()`/`snap_transparent()`
   let `battle_manager.gd` start a scene already-white and fade *in*, the way
   GB's `main()` calls `fadeout()` before reloading VRAM and `fadein()` after.
+- `scripts/ui/result_screen.gd`: a `CanvasLayer` (layer 50, below
+  `FadeOverlay`'s 100) that fades the shared `art/result_screen.png`
+  illustration in full-screen for `BattleOutcome.finish()` (`## 6`). Both
+  outcomes use the same image; `show_result()` tweens the root's alpha in,
+  and a dark-green `ColorRect` behind the image
+  blends away any rounding sliver. The whole overlay is built in code
+  (`RESULT_IMAGE`/`FADE_TIME` constants) rather than authored in a scene.
 - Title-screen selection and pointer are split across two scripts on two
-  different nodes, since a single node can only carry one script and this
-  scene's `$Control/Sprite2D` was repurposed into a `TextureButton` with its
-  own job:
-  - `title_screen.gd` (on the scene root) mirrors `titlescreen.c`'s
+  different nodes, since a single node can only carry one script:
+  - `scripts/title/title_screen.gd` (on the scene root) mirrors `titlescreen.c`'s
     `run_titlescreen()` menu loop: a 3-option list (`_buttons`), navigated
-    with `ui_up`/`ui_down` and confirmed with `ui_accept`, plus each
-    `Button`'s native `pressed` signal for mouse clicks. Keyboard-selected
+    with `cursor_up`/`cursor_down` and confirmed with `confirm` (`InputActions`),
+    plus each `Button`'s native `pressed` signal for mouse clicks. Keyboard-selected
     feedback is each `Button`'s built-in focus outline (`grab_focus()`) —
     there's no hand icon tracking the selection anymore (see below).
     - Option index `2` (Multiplayer) intentionally does nothing on confirm,
@@ -547,11 +647,12 @@ picked up automatically, however many there are.
       "plays the selection animation but stays on the menu" —
       `src/multiplayer/` has no networking code at all on the GB side, and
       building real multiplayer was explicitly out of scope here too.
-    - START and CONTINUE both just fade out and load `main.tscn` — GB has no
+    - START and CONTINUE both just fade out and load `scenes/main.tscn` — GB has no
       save/load either (`main.c` has an explicit `Future:` TODO to
       distinguish them once one exists), so this doesn't invent a save
       system GB doesn't have.
-  - `title_screen_pointer.gd` (on `$Control/Sprite2D`, a plain `Sprite2D`) is
+  - `scripts/title/title_screen_pointer.gd` (on `$Control/Sprite2D`, a plain
+    `Sprite2D`) is
     a mouse-following pointer instead: it repositions itself to the mouse
     every `_process()` frame and swaps `texture` by hand between
     `hand_1.webp`/`hand_2.webp` based on
@@ -572,22 +673,22 @@ picked up automatically, however many there are.
       SpritePointer doesn't trigger the buttons when clicked." A plain
       `Sprite2D` is never a `Control`, so it can't participate in GUI input
       routing or block a click at all — the fix is architectural (change the
-      node type), not a `mouse_filter` value. `helpers/pointers.tscn`'s root
+      node type), not a `mouse_filter` value. `scenes/pointer.tscn`'s root
       node type changed accordingly, and both scenes that instance it
-      (`main.tscn`, `TItleScreen.tscn`) had their now-invalid `Control`-only
+      (`scenes/main.tscn`, `scenes/title_screen.tscn`) had their now-invalid `Control`-only
       instance overrides (`mouse_filter`, `layout_mode`/`offset_*`) removed —
-      `TItleScreen.tscn`'s `offset_left`/`offset_top` were converted to an
+      `scenes/title_screen.tscn`'s `offset_left`/`offset_top` were converted to an
       equivalent `position` instead of just being dropped, so the pointer's
       starting placement didn't shift.
-    - It's now its own reusable scene, `helpers/pointers.tscn`, and is also
-      instanced inside `main.tscn` under `WindowLayer/UI_Menu` — the same
+    - It's now its own reusable scene, `scenes/pointer.tscn`, and is also
+      instanced inside `scenes/main.tscn` under `WindowLayer/UI_Menu` — the same
       pointer used for both the title screen and the in-game panel from
       `## 5`. It hides the OS mouse cursor while it's actually visible on
       screen, and shows it again the instant it isn't — driven by
       `visibility_changed`/`is_visible_in_tree()`, not by `_ready()`/
       `_exit_tree()`. That distinction matters here specifically because of
       the reuse: on the title screen this node is visible immediately, but
-      in `main.tscn` its parent `UI_Menu` starts hidden (`UI.gd`) and
+      in `scenes/main.tscn` its parent `UI_Menu` starts hidden (`ui_panel.gd`) and
       only becomes visible when the panel slides open. Hiding the cursor
       unconditionally in `_ready()` would hide it for the *entire* game
       session — including regular grid gameplay, where this pointer never
@@ -595,15 +696,15 @@ picked up automatically, however many there are.
       real visibility keeps its effect scoped to only when it's shown, so it
       doesn't interfere with the grid's own cursor (`tile_map.gd`'s
       mouse-hover highlight) during normal play.
-    - `pointers.tscn`'s root bakes in `scale = Vector2(2, 2)`, tuned for the
+    - `scenes/pointer.tscn`'s root bakes in `scale = Vector2(2, 2)`, tuned for the
       title screen's ancestor scale (`Control`'s `~4.67`, giving a combined
       render scale of `~9.34`). Nested under `UI_Menu` instead, it would
-      also inherit that node's `~8` scale from `_match_camera_zoom()` (`##
-      5`) on top of its own baked-in `2`, combining to `~16` — visibly
-      oversized next to the panel. `main.tscn`'s instance of this node
+      also inherit that node's `~3.86` scale from `_match_camera_zoom()` (`##
+      5`) on top of its own baked-in `2`, combining to `~7.7` — visibly
+      oversized next to the panel. `scenes/main.tscn`'s instance of this node
       overrides `scale = Vector2(1, 1)` to correct for its *own* parent
-      context (bringing the combined scale back down to `~8`, close to the
-      original `~9.34`) without touching the shared scene or the title
+      context (bringing the combined scale back down to `~3.86`, matching
+      the rest of `UI_Menu`) without touching the shared scene or the title
       screen's instance, which still uses the baked-in `2`.
 
 ## 8. Where Godot deliberately differs from GB
@@ -622,25 +723,30 @@ picked up automatically, however many there are.
 
 | Want to change... | Edit |
 |---|---|
-| Grid size | `GRID_SIZE` in `tile_map.gd` |
-| Cursor/path/grass tile art | `TILE_GRASS`/`TILE_CURSOR`/`TILE_PATH` in `tile_map.gd` — remember to also register any new atlas coordinate as `N:0/0 = 0` under `main.tscn`'s `TileSetAtlasSource` |
-| Player/enemy stats | `resources/player_stats.tres` / `resources/enemy_stats.tres` — edit the `.tres` directly, no code change needed |
-| Attack/magic range, magic cost/damage | Constants at the top of `battle_manager.gd` |
-| Movement speed | `STEP_TIME` in `player_unit.gd` / `enemy_unit.gd` |
-| Player starting position | `PLAYER_START` in `battle_manager.gd` — keep in view of the `Camera2D` below |
-| Enemy starting position(s) | each `EnemyUnit`'s own `grid_pos` (`@export`, Inspector or `.tscn` text) — no code change; add more enemies by duplicating the `Enemy` node, they're discovered automatically (`## 6`) |
-| Camera framing | `Camera2D` `position`/`zoom` in `main.tscn` — currently `(80,80)`/`6` to fit both start positions on the real 1152×648 viewport; fixed, not follow-based |
-| Movement range per turn | `PLAYER_MOVE_RANGE`/`ENEMY_MOVE_RANGE` in `battle_manager.gd` |
-| Menu-toggle key binding (default: Tab) | `_ensure_menu_toggle_action()` in `UI.gd` |
-| Dialogue panel toggle key binding (default: D) | `_ensure_dialogue_toggle_action()` in `dialogue.gd` |
-| Battle panel stat label positions | `VBoxContainer2` in `main.tscn` (scene-authored — no code to edit) |
-| Win/lose messages | `"GAME WON"`/`"GAME OVER"` strings passed to `_end_battle()` in `battle_manager.gd` |
-| Defeat flash speed/count | `DEFEAT_FLASH_COUNT`/`DEFEAT_FLASH_TIME` in `unit.gd` |
-| System-announcement layout/timing | `dialogue.gd` (`_announce_label` position, `ANNOUNCE_TIME`) |
-| Dialogue panel's on-screen height/gap when shown | `BOTTOM_MARGIN` in `dialogue.gd` |
-| Weapon-swing speed/frames | `ATTACK_FRAMES`/`FRAME_TIME` in `weapon_fx.gd` |
-| Fade color/speed | `fade_overlay.gd` (`Color(1,1,1,...)`, `duration` args) |
-| Mouse-pointer centering on the title screen | `pointer_offset` export on `title_screen_pointer.gd` (editable directly in the Inspector, no code change needed) |
+| Grid size | `GRID_SIZE` in `scripts/core/tile_map.gd` |
+| Cursor/path/grass tile art | `TILE_GRASS`/`TILE_CURSOR`/`TILE_PATH` in `scripts/core/tile_map.gd` — remember to also register any new atlas coordinate as `N:0/0 = 0` under `scenes/main.tscn`'s `TileSetAtlasSource` |
+| Player/enemy stats, attack/magic range, magic cost/damage | `resources/player_stats.tres` / `resources/enemy_stats.tres` / `resources/enemy2_stats.tres` — edit the `.tres` directly, no code change needed |
+| Movement speed | `STEP_TIME` in `scripts/core/unit.gd` |
+| Player starting position | `start_cell` in `resources/player_stats.tres` — any in-grid cell is kept in frame by the `Camera2D` below |
+| Enemy starting position(s) | `start_cell` in each enemy's UnitStats `.tres` (`enemy_stats.tres`, `enemy2_stats.tres`) — add more enemies by duplicating the `Enemy` node with its own stats resource; they're discovered automatically (`## 6`) |
+| Camera framing | `Camera2D` in `scenes/main.tscn` — `grid` (which TileMap to frame) and `margin` are scene-authored (the script has no duplicate default); `position`/`zoom` are derived from the TileMap's painted used rect, its real cell size and the viewport |
+| Project window / stretch | `[display]` in `project.godot` — 1152×648 base viewport, `canvas_items` stretch mode and `keep` aspect |
+| Movement range per turn | `move_range` in each unit's stats `.tres` |
+| Return-to-title scene / start-battle scene | `title_scene` / `battle_scene` in `resources/scene_paths.tres` |
+| Board cell size | `CELL_PX` in `scripts/core/tile_map.gd` — `_ready()` applies it to the board's `TileSet` |
+| Cursor/confirm key bindings | `cursor_left/right/up/down` and `confirm` in `project.godot`'s `[input]` section (names in `scripts/core/input_actions.gd`) |
+| Menu-toggle key binding (default: Tab) | `menu_toggle` in `project.godot`'s `[input]` section |
+| Dialogue panel toggle key binding (default: D) | `dialogue_toggle` in `project.godot`'s `[input]` section |
+| Battle panel stat label positions | `VBoxContainer2` in `scenes/main.tscn` (scene-authored — no code to edit) |
+| Win/lose messages | `"GAME WON"`/`"GAME OVER"` strings passed to `BattleOutcome.finish()` in `scripts/battle/battle_outcome.gd` |
+| Result illustration duration | `RESULT_SCREEN_TIME` in `scripts/battle/battle_outcome.gd` |
+| Defeat flash speed/count | `DEFEAT_FLASH_COUNT`/`DEFEAT_FLASH_TIME` in `scripts/core/unit.gd` |
+| System-announcement layout/timing | `scripts/ui/dialogue.gd` (`_announce_label` position, `ANNOUNCE_TIME`) |
+| Dialogue panel's on-screen height/gap when shown | `BOTTOM_MARGIN` in `scripts/ui/dialogue.gd` |
+| Weapon-swing speed/frames | `ATTACK_FRAMES`/`FRAME_TIME` in `scripts/core/weapon_fx.gd` |
+| Fade colour, button flash/rest colours, result backdrop | `resources/ui_palette.tres` |
+| Fade speed | `duration` arguments in `scripts/ui/fade_overlay.gd` |
+| Mouse-pointer centering on the title screen | `pointer_offset` export on `scripts/title/title_screen_pointer.gd` (editable directly in the Inspector, no code change needed) |
 
 ## 10. Known rough edges
 
@@ -651,28 +757,29 @@ picked up automatically, however many there are.
   the win/lose result no longer has its own on-screen position at all, since
   it now goes through the Dialogue UI's existing label instead of a
   separately-positioned one (`## 5`/`## 6`).
-- `title_screen_pointer.gd`'s `pointer_offset` default (`-24, -24`) is a
+- `scripts/title/title_screen_pointer.gd`'s `pointer_offset` default (`-24, -24`) is a
   guess at centering the hand texture under the mouse based on the button's
-  rect size in `TItleScreen.tscn`, not a pixel-verified value.
+  rect size in `scenes/title_screen.tscn`, not a pixel-verified value.
 - `EnemyUnit`'s 4-frame direction order is assumed to match `PlayerUnit`'s
   convention (down/left/right/up) — not independently verified against
   `Enemy1.png`.
-- No terrain variety yet — `is_walkable()` in `tile_map.gd` and the `TileType`
+- No terrain variety yet — `is_walkable()` in `scripts/core/tile_map.gd` and the
+  `TileType`
   switch in GB's `main.c` are both single-case today; both were written with
   the hook in place for when that changes.
 - No target-picker UI for ATTACK/MAGIC with multiple enemies — always
   auto-targets the nearest living one (`## 6`). Fine for the current demo;
   would need real work (click-to-select a specific enemy sprite) if the
   player should ever be able to choose.
-- Enemy AI doesn't flank or route around a blocked chokepoint — verified
-  directly with 2 enemies approaching the player from the same side: the
-  first enemy took the only adjacent cell, and the second (blocked from
-  reaching any other adjacent cell by `_living_enemy_cells()`'s blockers)
-  just stayed put that turn rather than pathing around to a different side.
-  Not a bug — `_adjacent_cell_near()` was never designed to consider a
-  second enemy's presence — but worth knowing before assuming multiple
-  enemies will always surround the player efficiently.
-- Camera framing is still a fixed view (see `## 6`) — adding enemies or
-  moving their `grid_pos` far from the default battlefield area can put them
-  outside the `Camera2D`'s current `position`/`zoom`, the same caveat that
-  already applied to `PLAYER_START`/the old single `ENEMY_START`.
+- Enemy AI doesn't plan a flanking route around a blocked chokepoint —
+  verified directly with 2 enemies approaching the player from the same side.
+  `TacticsGrid.adjacent_cell_near()` now accepts the occupied cells and skips
+  them, so the second enemy won't target the cell its ally is standing on, but
+  the chosen neighbour is still picked by Manhattan distance and the path is
+  capped by `move_range`; a long detour can therefore leave an enemy one turn
+  short of attacking. It closes the gap on the following turn.
+- Camera framing is no longer a fixed view (see `## 6`): `BattleCamera`
+  derives it from the TileMap's actual painted bounds and the viewport, so
+  the whole grid — including its outermost row/column — and any unit on it
+  stays visible without follow logic. Units placed outside the grid are the
+  only thing it won't show.

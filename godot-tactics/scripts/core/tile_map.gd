@@ -1,0 +1,243 @@
+class_name TacticsGrid
+extends TileMap
+
+# Grid system: cursor + pathfinding.
+# Grid dimensions intentionally stay at Godot's existing 10x10 (not GB's 15x15).
+
+const GRID_SIZE := 10
+
+## The one authored board-cell size. _ready() applies it to this TileMap's
+## TileSet, so the scene's TileSet, unit placement and camera framing cannot
+## drift apart by carrying their own copy of the value.
+const CELL_PX := 16
+
+## Single source of truth for grid geometry: both units and the camera use
+## this rather than re-deriving cell size or the board's pixel extent.
+static func grid_to_world(cell: Vector2i) -> Vector2:
+	return Vector2(cell.x * CELL_PX + CELL_PX / 2.0, cell.y * CELL_PX + CELL_PX / 2.0)
+
+static func board_size_px() -> Vector2:
+	return Vector2(GRID_SIZE, GRID_SIZE) * CELL_PX
+
+## Read back the cell size actually painted by this TileMap. After _ready()
+## this equals CELL_PX; using the TileSet's own value keeps the framing code
+## honest even before the TileMap has synchronised it.
+func cell_size_px() -> Vector2:
+	if tile_set != null:
+		return Vector2(tile_set.tile_size)
+	return Vector2(CELL_PX, CELL_PX)
+
+const TILE_GRASS := Vector2i(0, 0)
+const TILE_CURSOR := Vector2i(9, 0)
+const TILE_PATH := Vector2i(18, 0)  # last tile in 16x16_gameboy_tileset_1.png
+
+## TileMap layers: 0 is the ground fill, 1 is the cursor/path overlay.
+const BASE_LAYER := 0
+const OVERLAY_LAYER := 1
+
+const CURSOR_REPEAT_DELAY := 0.16  # mirrors GB's INPUT_DELAY key-repeat feel
+
+#signals emitted to battle_manager.gd for consumption
+signal confirm_pressed(cell: Vector2i)
+signal cursor_moved(cell: Vector2i)
+
+## Set to false while a menu/UI panel has focus, to suppress grid input —
+## mirrors GB's main() only reading d-pad/A for the grid when ui_visible == 0.
+var input_enabled: bool = true
+
+var cursor_cell: Vector2i = Vector2i.ZERO
+var path_cells: Array[Vector2i] = []
+
+var _astar := AStarGrid2D.new()
+var _repeat_timer := 0.0
+
+func _ready() -> void:
+	# Keep the TileSet's own authored cell size aligned with the single
+	# CELL_PX source instead of duplicating 16 in scenes/main.tscn.
+	if tile_set != null:
+		tile_set.tile_size = Vector2i(CELL_PX, CELL_PX)
+
+	for x in GRID_SIZE:
+		for y in GRID_SIZE:
+			set_cell(BASE_LAYER, Vector2i(x, y), 0, TILE_GRASS, 0)
+
+	_astar.region = Rect2i(0, 0, GRID_SIZE, GRID_SIZE)
+	_astar.cell_shape = AStarGrid2D.CELL_SHAPE_SQUARE
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_astar.update()
+
+	_redraw_overlay()
+
+func is_within_grid(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < GRID_SIZE and cell.y < GRID_SIZE
+
+## Every cell is grass today; keep this hook generic so future terrain types
+## (water, walls, ...) only need to change here, mirroring GB's is_walkable().
+func is_walkable(cell: Vector2i) -> bool:
+	return is_within_grid(cell)
+
+## 4-directional A* from `from` to `to`. `blockers` (other units' occupied
+## cells) are temporarily treated as solid so units can't path through each
+## other — mirrors GB's is_walkable() callback plus its own occupancy checks.
+## `max_steps` caps the returned path to that many moves from `from` (path[0]),
+## which is how both sides share the same per-turn movement rule; -1 means no
+## cap. Callers that care whether the destination was reached compare the last
+## cell with `to`.
+func compute_path_for(
+	from: Vector2i, to: Vector2i, blockers: Array[Vector2i], max_steps: int = -1
+) -> Array[Vector2i]:
+	if not is_within_grid(from) or not is_within_grid(to):
+		return []
+	for b in blockers:
+		if is_within_grid(b):
+			_astar.set_point_solid(b, true)
+
+	var path: Array[Vector2i] = []
+	if not _astar.is_point_solid(to):
+		path = _astar.get_id_path(from, to)
+
+	for b in blockers:
+		if is_within_grid(b):
+			_astar.set_point_solid(b, false)
+
+	if max_steps >= 0 and path.size() - 1 > max_steps:
+		path = path.slice(0, max_steps + 1)
+	return path
+
+## Picks whichever in-bounds cell orthogonally adjacent to `target` is
+## closest to `from`, so a unit takes the shortest trip to get next to its
+## target instead of walking around the far side. `blocked` cells (other
+## units) are skipped so an enemy doesn't target a neighbour that an ally is
+## already standing on and then fail to move. Returns `from` if none of the
+## four neighbours are usable.
+func adjacent_cell_near(
+	target: Vector2i, from: Vector2i, blocked: Array[Vector2i] = []
+) -> Vector2i:
+	var candidates: Array[Vector2i] = [
+		target + Vector2i(1, 0), target + Vector2i(-1, 0),
+		target + Vector2i(0, 1), target + Vector2i(0, -1),
+	]
+	candidates.sort_custom(func(a, b): return Combat.distance(a, from) < Combat.distance(b, from))
+	for cell in candidates:
+		if is_walkable(cell) and cell != target and cell not in blocked:
+			return cell
+	return from
+
+
+## Square-ring search outward from `near` for the closest cell not already
+## in `occupied`. Used once in BattleSetup.resolve_start_positions() to
+## un-stack a freshly duplicated enemy that still shares its original's
+## exact start_cell. Falls back to `near` itself if the grid is somehow
+## completely full (never happens on a 10x10 board with a handful of units).
+func find_free_cell(near: Vector2i, occupied: Array[Vector2i]) -> Vector2i:
+	if is_walkable(near) and near not in occupied:
+		return near
+	for radius in range(1, GRID_SIZE * 2):
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if max(abs(dx), abs(dy)) != radius:
+					continue
+				var cell := near + Vector2i(dx, dy)
+				if is_walkable(cell) and cell not in occupied:
+					return cell
+	return near
+
+#display the highlighted path as the player walks on it
+func show_path(path: Array[Vector2i]) -> void:
+	path_cells = path
+	_redraw_overlay()
+
+func clear_path() -> void:
+	path_cells = []
+	_redraw_overlay()
+
+
+## Pointer input: bails early when input is suppressed, maps the mouse to a
+## cell, moves the cursor there, and treats a click as a confirm.
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
+	if event is InputEventMouseMotion:
+		var tile: Vector2i = local_to_map(get_local_mouse_position())
+		if is_within_grid(tile):
+			_set_cursor(tile)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# Clicking a tile both moves the cursor there and confirms it in one
+		# action, so a click always does something even if no prior
+		# mouse-motion event set the cursor on this tile yet.
+		var tile: Vector2i = local_to_map(get_local_mouse_position())
+		if is_within_grid(tile):
+			_set_cursor(tile)
+			confirm_pressed.emit(cursor_cell)
+
+
+## Confirm is handled in _input() rather than _unhandled_input() so a focused
+## (possibly hidden) Control cannot consume it before the grid sees it, the
+## same reasoning ui_panel.gd uses for menu_toggle.
+func _input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
+	if event.is_action_pressed(InputActions.CONFIRM):
+		get_viewport().set_input_as_handled()
+		confirm_pressed.emit(cursor_cell)
+
+# Loop driven event for cursor movements with keypads & joysticks
+func _process(delta: float) -> void:
+	if not input_enabled:
+		_repeat_timer = 0.0
+		return
+
+	var dir := Vector2i.ZERO
+	if Input.is_action_pressed(InputActions.CURSOR_LEFT):
+		dir = Vector2i(-1, 0)
+	elif Input.is_action_pressed(InputActions.CURSOR_RIGHT):
+		dir = Vector2i(1, 0)
+	elif Input.is_action_pressed(InputActions.CURSOR_UP):
+		dir = Vector2i(0, -1)
+	elif Input.is_action_pressed(InputActions.CURSOR_DOWN):
+		dir = Vector2i(0, 1)
+
+	if dir == Vector2i.ZERO:
+		_repeat_timer = 0.0
+		return
+
+	var just_pressed := Input.is_action_just_pressed(InputActions.CURSOR_LEFT) \
+		or Input.is_action_just_pressed(InputActions.CURSOR_RIGHT) \
+		or Input.is_action_just_pressed(InputActions.CURSOR_UP) \
+		or Input.is_action_just_pressed(InputActions.CURSOR_DOWN)
+
+	if just_pressed:
+		_repeat_timer = 0.0
+		_try_move_cursor(dir)
+		return
+
+	_repeat_timer += delta
+	if _repeat_timer >= CURSOR_REPEAT_DELAY:
+		_repeat_timer = 0.0
+		_try_move_cursor(dir)
+
+# moves the cursor on the tilemap
+func _try_move_cursor(dir: Vector2i) -> void:
+	var target := cursor_cell + dir
+	if is_within_grid(target):
+		_set_cursor(target)
+
+
+func _set_cursor(cell: Vector2i) -> void:
+	if cell == cursor_cell:
+		return
+	cursor_cell = cell
+	cursor_moved.emit(cursor_cell)
+	_redraw_overlay()
+
+
+## Redraws both the cursor tile and the movement-path highlight tiles on the
+## overlay layer in one pass: clear everything, then restamp path + cursor.
+## Not cursor-only — it is "whatever should currently be highlighted".
+func _redraw_overlay() -> void:
+	for x in GRID_SIZE:
+		for y in GRID_SIZE:
+			erase_cell(OVERLAY_LAYER, Vector2i(x, y))
+	for i in range(1, path_cells.size()):
+		set_cell(OVERLAY_LAYER, path_cells[i], 0, TILE_PATH, 0)
+	set_cell(OVERLAY_LAYER, cursor_cell, 0, TILE_CURSOR, 0)

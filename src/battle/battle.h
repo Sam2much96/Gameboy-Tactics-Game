@@ -6,8 +6,10 @@
    scene as a whole.
 
    Loads the scene's VRAM, runs PLAYER_TURN → BUSY → ENEMY_TURN until the
-   player or every enemy is down, announces GAME WON / GAME OVER, fades to
-   white, and returns so main() can go back to the title screen.
+   player or every enemy is down, announces GAME WON / GAME OVER and shows
+   the end-of-round illustration.  After a win it starts another round on a
+   new random map; after a loss it fades to white and returns so main() can
+   go back to the title screen.
 
    ROM banks: bank 0 was already ~90% full, so this scene's modules (battle,
    grid, astar, unit, unit_stats, player_anim, weapon_fx, battle_menu,

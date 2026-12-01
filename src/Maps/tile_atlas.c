@@ -1,0 +1,30 @@
+#pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
+
+#include "tile_atlas.h"
+
+/* One entry per 16x16 Tileset[] tile, in GBTD order.  Edit these to change
+   which tiles block movement. */
+const uint8_t TILE_FLAGS[TILESET_TILE_COUNT] = {
+    TILE_WALKABLE, /*  0  grass                          */
+    TILE_SOLID,    /*  1  rock / tree, dark ground       */
+    TILE_WALKABLE, /*  2  grass, variant                 */
+    TILE_WALKABLE, /*  3  diagonal stripes               */
+    TILE_WALKABLE, /*  4  dark slope                     */
+    TILE_WALKABLE, /*  5  stones, dark ground            */
+    TILE_SOLID,    /*  6  weapon / object                */
+    TILE_SOLID,    /*  7  skeleton-like creature         */
+    TILE_SOLID,    /*  8  beetle-like creature           */
+    TILE_WALKABLE, /*  9  grass, variant                 */
+    TILE_SOLID,    /* 10  solid dark                     */
+    TILE_SOLID,    /* 11  stones, light ground           */
+    TILE_SOLID,    /* 12  rock / tree, light ground      */
+    TILE_SOLID,    /* 13  skeleton-like creature, light  */
+    TILE_SOLID,    /* 14  beetle-like creature, dark     */
+    TILE_WALKABLE, /* 15  blank                          */
+    TILE_SOLID,    /* 16  hand pointer (not terrain)     */
+};
+
+uint8_t tile_flags(uint8_t tile)
+{
+    return (tile < TILESET_TILE_COUNT) ? TILE_FLAGS[tile] : TILE_SOLID;
+}

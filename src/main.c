@@ -58,9 +58,9 @@ void main(void)
         run_titlescreen();
         fadeout();         /* fade to white before reloading VRAM for the game */
 
-        /* Returns after GAME WON / GAME OVER has been announced and the
-           screen has faded to white — then it's back to the title, the way
-           battle_manager.gd's _end_battle() changes scene to TItleScreen. */
+        /* Plays round after round on random maps while the player keeps
+           winning; returns after GAME OVER, once the screen has faded to
+           white — then it's back to the title. */
         run_battle();
 
         DISPLAY_OFF;

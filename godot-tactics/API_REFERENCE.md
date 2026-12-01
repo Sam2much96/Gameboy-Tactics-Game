@@ -2,7 +2,7 @@
 
 `CODEBASE.md` explains *why* each system exists and how it maps back to the
 GBDK/C build. This document is the companion to it: a flat, class-by-class
-listing of every field and function in `godot-tactics/*.gd`, so a port to
+listing of every field and function in `scripts/**/*.gd`, so a port to
 another engine/language can be done method-by-method without re-reading the
 narrative. Read `CODEBASE.md` first for context; use this as the checklist.
 
@@ -14,33 +14,51 @@ coroutine/promise there, not a plain synchronous call.
 
 ```
 Node2D
-└─ BattleManager                  scripts/battle_manager.gd
+└─ BattleManager                  scripts/battle/battle_manager.gd
 
 CanvasLayer
-└─ FadeOverlay                    fade_overlay.gd
+├─ FadeOverlay                    scripts/ui/fade_overlay.gd
+└─ ResultScreen                   scripts/ui/result_screen.gd
+
+RefCounted
+├─ InputActions                   scripts/core/input_actions.gd
+├─ MenuCommands                   scripts/core/menu_commands.gd
+├─ Combat                         scripts/battle/combat.gd
+├─ BattleSetup                    scripts/battle/battle_setup.gd
+├─ BattleActions                  scripts/battle/battle_actions.gd
+├─ EnemyAI                        scripts/battle/enemy_ai.gd
+└─ BattleOutcome                  scripts/battle/battle_outcome.gd
 
 Resource
-└─ UnitStats                      scripts/unit_stats.gd
+├─ UnitStats                      scripts/core/unit_stats.gd
+├─ UIPalette                      scripts/core/ui_palette.gd
+└─ ScenePaths                     scripts/core/scene_paths.gd
 
 Sprite2D
-├─ Unit                           unit.gd
-│  ├─ PlayerUnit                  player_unit.gd
-│  └─ EnemyUnit                   scripts/enemy_unit.gd
-├─ WeaponFx                       scripts/weapon_fx.gd
-└─ (title_screen_pointer.gd — no class_name)
+├─ Unit                           scripts/core/unit.gd
+│  ├─ PlayerUnit                  scripts/core/player_unit.gd
+│  └─ EnemyUnit                   scripts/core/enemy_unit.gd
+├─ WeaponFx                       scripts/core/weapon_fx.gd
+└─ (scripts/title/title_screen_pointer.gd — no class_name)
 
 TileMap
-├─ TacticsGrid                    tile_map.gd
-├─ UIPanel                        UI.gd
-└─ DialogueUI                     scripts/dialogue.gd
+├─ TacticsGrid                    scripts/core/tile_map.gd
+└─ WindowPanel                    scripts/ui/window_panel.gd
+   └─ SlidingPanel                scripts/ui/sliding_panel.gd
+      ├─ UIPanel                  scripts/ui/ui_panel.gd
+      └─ DialogueUI               scripts/ui/dialogue.gd
 
 Control
-└─ (title_screen.gd — no class_name)
+└─ (scripts/title/title_screen.gd — no class_name)
+
+Camera2D
+└─ BattleCamera                   scripts/camera/battle_camera.gd
 ```
 
 Composition (not inheritance): `BattleManager` owns/references one
 `TacticsGrid`, one `PlayerUnit`, N `EnemyUnit`, one `WeaponFx`, one
-`UIPanel`, one `DialogueUI`, one `FadeOverlay`. Nothing else holds a
+`UIPanel`, one `DialogueUI`, one `FadeOverlay`, plus `BattleSetup`,
+`BattleActions`, `EnemyAI` and `BattleOutcome` helpers. Nothing else holds a
 reference back to `BattleManager` — every other class only emits signals or
 exposes public methods, so `BattleManager` is the single orchestrator. This
 is the shape to preserve when porting: one "turn controller" object driving
@@ -50,8 +68,8 @@ several independent, unaware-of-each-other subsystems.
 
 ## 2. `UnitStats` — data only
 
-Plain data resource, no methods. Backs `resources/player_stats.tres` /
-`resources/enemy_stats.tres`.
+Plain data resource, no methods. Backs `resources/player_stats.tres`,
+`resources/enemy_stats.tres` and `resources/enemy2_stats.tres`.
 
 | Field | Type | Default |
 |---|---|---|
@@ -59,9 +77,73 @@ Plain data resource, no methods. Backs `resources/player_stats.tres` /
 | `atk` | int | 5 |
 | `def` | int | 2 |
 | `max_mp` | int | 0 |
+| `move_range` | int | 4 |
+| `attack_range` | int | 1 |
+| `magic_range` | int | 2 |
+| `magic_cost` | int | 3 |
+| `magic_damage` | int | 8 |
+| `start_cell` | Vector2i | `(0, 0)` |
 
 Port as a plain struct/dict loaded from whatever data format the target uses
 (JSON, YAML, a const table) — no behavior to carry over.
+
+---
+
+## 2d. `UIPalette` — data only
+
+Plain data resource backing `resources/ui_palette.tres`; holds the colours
+used by code-built UI instead of literals in scripts.
+
+| Field | Type | Default |
+|---|---|---|
+| `fade_color` | Color | white |
+| `click_flash_color` | Color | `(1, 1, 0.4, 1)` |
+| `button_rest_color` | Color | white |
+| `result_backdrop_color` | Color | dark green `(0.22, 0.41, 0.31)` |
+
+---
+
+## 2e. `ScenePaths` — data only
+
+Plain data resource backing `resources/scene_paths.tres`; transition targets
+are data rather than path literals.
+
+| Field | Type | Default |
+|---|---|---|
+| `title_scene` | String | `res://scenes/title_screen.tscn` |
+| `battle_scene` | String | `res://scenes/main.tscn` |
+| `settings_scene` | String | `res://scenes/settings.tscn` |
+
+---
+
+## 2a. `InputActions` — shared input-action names
+
+Constant-only helper naming every custom action declared in `project.godot`'s
+`[input]` section: `CURSOR_UP/DOWN/LEFT/RIGHT`, `CONFIRM`, `MENU_TOGGLE` and
+`DIALOGUE_TOGGLE`. Scripts reference these instead of string literals, so
+rebinding a control only touches the project settings.
+
+---
+
+## 2b. `MenuCommands` — shared menu names
+
+Constant-only helper. `ATTACK`, `MAGIC`, `END_TURN` and `ACTIONS` are the
+command ids emitted by `UIPanel.action_chosen` and matched by `BattleManager`.
+
+---
+
+## 2c. `Combat` — pure battle helpers
+
+Static helpers with no node/scene references, shared by `BattleActions`,
+`EnemyAI`, `BattleSetup` and `TacticsGrid`.
+
+| Method | Params | Returns | Description |
+|---|---|---|---|
+| `distance(a, b)` | `Vector2i, Vector2i` | `int` | Manhattan distance between two grid cells. |
+| `physical_damage(attack, defence)` | `int, int` | `int` | Damage from a basic physical hit (`max(1, attack - defence)`); shared by the player's ATTACK and enemy retaliation. |
+| `nearest_enemy(from, enemies)` | `Vector2i, Array[EnemyUnit]` | `EnemyUnit?` | Nearest living enemy by Manhattan distance, ties broken by array order; `null` if none alive. |
+| `living_enemy_cells(enemies, excluding=null)` | `Array[EnemyUnit], EnemyUnit?` | `Array[Vector2i]` | Every living enemy's `grid_pos`, optionally leaving one out (used when that one is the enemy currently pathing). |
+| `all_enemies_defeated(enemies)` | `Array[EnemyUnit]` | `bool` | True iff every enemy in the array is dead. |
 
 ---
 
@@ -69,16 +151,21 @@ Port as a plain struct/dict loaded from whatever data format the target uses
 
 Shared grid-bound character state for both sides.
 
-**Fields:** `faction: Faction{PLAYER,ENEMY}`, `max_hp/atk/def/max_mp: int`,
-`hp/mp: int`, `grid_pos: Vector2i`. `CELL_PX = 16`, `DEFEAT_FLASH_COUNT = 5`,
-`DEFEAT_FLASH_TIME = 0.08`.
+**Fields:** `faction: Faction{PLAYER,ENEMY}`, `Dir{DOWN,LEFT,RIGHT,UP}`,
+`max_hp/atk/def/max_mp: int`, `hp/mp: int`, `grid_pos: Vector2i`
+(copied from `UnitStats.start_cell` by each subclass), `facing: Dir`. `STEP_TIME = 0.2`,
+`DEFEAT_FLASH_COUNT = 5`, `DEFEAT_FLASH_TIME = 0.08`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Sets `hp = max_hp`, `mp = max_mp`, snaps world position to `grid_pos`. Runs before any parent's `_ready()` (Godot: children ready first) — a port must guarantee the same ordering if start position depends on it. |
-| `grid_to_world(cell)` | `Vector2i` | `Vector2` | Cell → pixel center: `cell * CELL_PX + CELL_PX/2`. |
+| `_ready()` | — | void | Sets `hp = max_hp`, `mp = max_mp`, snaps world position to `grid_pos`, applies the facing frame. Runs before any parent's `_ready()` (Godot: children ready first) — a port must guarantee the same ordering if start position depends on it. |
+| `grid_to_world(cell)` | `Vector2i` | `Vector2` | Cell → pixel centre; delegates to `TacticsGrid.grid_to_world()` so the conversion lives in one place. |
 | `is_alive()` | — | `bool` | `hp > 0`. |
 | `take_damage(amount)` | `int` | void | `hp = max(hp - amount, 0)`. No death event/signal — callers check `is_alive()` themselves afterward. |
+| `move_along(path)` **(async)** | `Array[Vector2i]` (path[0] = current cell) | void | Shared per-step tween loop: updates `facing`/`grid_pos`, calls `_apply_frame()` each step. No-op if `path.size() < 2`. |
+| `face_towards(target)` | `Vector2i` | void | Sets `facing` toward `target` (whichever axis has the larger delta wins), reapplies frame. |
+| `_direction_from_delta(delta)` | `Vector2i` | `Dir` | Cardinal direction from a step/target delta. |
+| `_apply_frame()` | — | void | Virtual frame update; base implementation uses `frame = facing`. |
 | `play_defeat()` **(async)** | — | void | Flickers visibility off/on `DEFEAT_FLASH_COUNT` times (`DEFEAT_FLASH_TIME` each), ends hidden. Shared by both subclasses so it lives here. |
 
 ---
@@ -86,39 +173,33 @@ Shared grid-bound character state for both sides.
 ## 4. `PlayerUnit extends Unit`
 
 **Fields:** `stats: UnitStats` (`@export`, preloaded from
-`player_stats.tres`), `facing: Dir{DOWN,LEFT,RIGHT,UP}`,
-`anim_state: AnimState{IDLE,WALK,ATTACK}`, `is_moving: bool`.
-`DIR_FRAME` maps `Dir → sprite frame index` (0-3). `STEP_TIME = 0.2`.
+`player_stats.tres`). `DIR_FRAME` maps `Dir → sprite frame index` (0-3).
+Inherits `facing: Dir` and `STEP_TIME` from `Unit`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Sets `faction = PLAYER`, copies `max_hp/atk/def/max_mp` from `stats`, calls `super._ready()`, applies starting frame. |
+| `_ready()` | — | void | Sets `faction = PLAYER`, copies `max_hp/atk/def/max_mp` and `start_cell` from `stats`, calls `super._ready()` (which snaps to that cell and applies the starting frame). |
 | `_apply_frame()` | — | void | `frame = DIR_FRAME[facing]`. |
-| `set_state(state)` | `AnimState` | void | Sets `anim_state`, reapplies frame. |
-| `walk_path(path)` **(async)** | `Array[Vector2i]` (path[0] = current cell) | void | Steps one grid cell at a time; each step tweens `position` over `STEP_TIME`, updates `facing`/`grid_pos`. Sets `WALK` state on entry, `IDLE` on exit. No-op if `path.size() < 2`. |
-| `play_attack()` **(async)** | — | void | `ATTACK` state for 0.3s, then back to `IDLE`. Purely cosmetic — does not deal damage itself. |
-| `face_towards(target)` | `Vector2i` | void | Sets `facing` toward `target` (whichever axis has the larger delta wins), reapplies frame. |
-| `_dir_from_delta(d)` | `Vector2i` | `Dir` | Cardinal direction from a step delta. |
+| `walk_path(path)` **(async)** | `Array[Vector2i]` (path[0] = current cell) | void | Awaits the inherited `move_along()`. No-op if `path.size() < 2`. |
+| `play_attack()` **(async)** | — | void | Purely cosmetic 0.3s hold — does not deal damage itself. |
 
 ---
 
 ## 5. `EnemyUnit extends Unit`
 
-**Fields:** `stats: UnitStats` (from `enemy_stats.tres`), `facing: Dir`.
-`STEP_TIME = 0.2`. No `AnimState` — enemies only ever show a facing frame,
-no idle/walk/attack split.
+**Fields:** `stats: UnitStats` (`enemy_stats.tres` by default;
+`enemy2_stats.tres` on the second enemy in `scenes/main.tscn`). Inherits `facing`,
+`STEP_TIME`, `move_along()`, and `face_towards()` from `Unit`. Like
+`PlayerUnit`, it only ever shows a facing frame — no idle/walk/attack split.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Same stat-copy pattern as `PlayerUnit._ready()`, sets `faction = ENEMY`. |
-| `move_along(path)` **(async)** | `Array[Vector2i]` | void | Same per-step tween loop as `PlayerUnit.walk_path()`, no animation-state bookkeeping. |
-| `face_towards(target)` | `Vector2i` | void | Identical logic to `PlayerUnit.face_towards()` — duplicated, not shared, since there's no common mixin for it. |
-| `_dir_from_delta(d)` | `Vector2i` | `Dir` | Duplicate of `PlayerUnit`'s version. |
+| `_ready()` | — | void | Same stat/start-cell copy pattern as `PlayerUnit._ready()`, sets `faction = ENEMY`, calls `super._ready()`. |
 
-**Porting note:** `move_along`/`face_towards`/`_dir_from_delta` are
-byte-for-byte the same logic as their `PlayerUnit` counterparts. Worth
-collapsing into one shared method on `Unit` in the ported version rather
-than copying the duplication forward.
+**Porting note:** movement/facing/direction logic now lives once on `Unit`
+and is inherited by both subclasses; only the frame rendering differs
+(`PlayerUnit._apply_frame()` maps through `DIR_FRAME`, `EnemyUnit` uses the
+base `frame = facing`).
 
 ---
 
@@ -127,161 +208,242 @@ than copying the duplication forward.
 Grid rendering, cursor input, and pathfinding — the one system with no
 dependency on turn/combat state.
 
-**Fields:** `GRID_SIZE = 10`, `CELL_PX = 16`, tile atlas coords
-(`TILE_GRASS`, `TILE_CURSOR`, `TILE_PATH`), `CURSOR_REPEAT_DELAY = 0.16`,
-`input_enabled: bool`, `cursor_cell: Vector2i`, `path_cells: Array[Vector2i]`,
-internal `_astar: AStarGrid2D`, `_repeat_timer: float`.
+**Fields:** `GRID_SIZE = 10`, `CELL_PX = 16` (applied to the board `TileSet`
+in `_ready()`), layer ids `BASE_LAYER = 0` / `OVERLAY_LAYER = 1`, tile atlas
+coords for the overlay (`TILE_GRASS`, `TILE_CURSOR`, `TILE_PATH`),
+`CURSOR_REPEAT_DELAY = 0.16`, `input_enabled: bool`,
+`cursor_cell: Vector2i`, `path_cells: Array[Vector2i]`, internal
+`_astar: AStarGrid2D`, `_repeat_timer: float`.
 
 **Signals:** `confirm_pressed(cell)`, `cursor_moved(cell)`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Paints every cell `TILE_GRASS`, configures the `AStarGrid2D` (4-directional, no diagonals), draws initial overlay. |
+| `_ready()` | — | void | Aligns the board TileSet's cell size with `CELL_PX`, fills `BASE_LAYER` with the grass tile, configures the `AStarGrid2D` (4-directional, no diagonals), draws initial overlay. |
 | `is_within_grid(cell)` | `Vector2i` | `bool` | Bounds check against `GRID_SIZE`. |
-| `is_walkable(cell)` | `Vector2i` | `bool` | Terrain hook — currently just `is_within_grid(cell)` (every cell is grass). Extend here for water/walls/etc. |
-| `grid_to_world(cell)` | `Vector2i` | `Vector2` | Same formula as `Unit.grid_to_world` — duplicated, not shared. |
-| `compute_path_for(from, to, blockers)` | `Vector2i, Vector2i, Array[Vector2i]` | `Array[Vector2i]` | 4-directional A*. Temporarily marks `blockers` solid, finds path (empty if `to` is itself blocked), then un-marks them. Returns `[]` if `from`/`to` are out of bounds. |
+| `is_walkable(cell)` | `Vector2i` | `bool` | In-bounds. Terrain-solidity is the hook for future water/wall tiles. |
+| `grid_to_world(cell)` | `Vector2i` | `Vector2` | **Static.** Single source of the cell → pixel-centre formula (`cell * CELL_PX + CELL_PX/2`), shared with `Unit.grid_to_world()`. |
+| `board_size_px()` | — | `Vector2` | **Static.** Full board extent in pixels, `Vector2(GRID_SIZE, GRID_SIZE) * CELL_PX`; used by `BattleCamera` for framing. |
+| `cell_size_px()` | — | `Vector2` | Reads the board TileSet's actual tile size (falling back to `CELL_PX` before one is assigned), so camera framing never assumes a duplicate constant. |
+| `compute_path_for(from, to, blockers, max_steps=-1)` | `Vector2i, Vector2i, Array[Vector2i], int` | `Array[Vector2i]` | 4-directional A*. `blockers` are marked solid temporarily, the path is found (empty if `to` is itself blocked), then the same blockers are un-marked. `max_steps` caps the path to that many moves from `from`; `-1` means uncapped. Returns `[]` if `from`/`to` are out of bounds. |
+| `adjacent_cell_near(target, from, blocked=[])` | `Vector2i, Vector2i, Array[Vector2i]` | `Vector2i` | Picks whichever walkable cell orthogonally adjacent to `target` is closest to `from`, skipping cells in `blocked`; returns `from` if none are usable. |
+| `find_free_cell(near, occupied)` | `Vector2i, Array[Vector2i]` | `Vector2i` | Square-ring search outward from `near` for the nearest walkable cell not in `occupied`. Used in `BattleSetup.resolve_start_positions()` for units whose authored start cell is blocked or shared. |
 | `show_path(path)` | `Array[Vector2i]` | void | Stores `path_cells`, redraws overlay. |
 | `clear_path()` | — | void | Clears `path_cells`, redraws overlay. |
-| `_unhandled_input(event)` | `InputEvent` | void | Mouse-move → moves cursor; left-click → moves cursor *and* emits `confirm_pressed`; `ui_accept` → emits `confirm_pressed` at current cursor. Skipped entirely if `input_enabled == false`. |
-| `_process(delta)` | `float` | void | Polls arrow keys every frame; first press moves immediately, held press repeats every `CURSOR_REPEAT_DELAY`. Skipped if `input_enabled == false`. |
+| `_unhandled_input(event)` | `InputEvent` | void | Mouse-move → moves cursor; left-click → moves cursor *and* emits `confirm_pressed`. Skipped entirely if `input_enabled == false`. |
+| `_input(event)` | `InputEvent` | void | Handles the `confirm` action (`InputActions.CONFIRM`) and consumes it, emitting `confirm_pressed` at the current cursor. Skipped if `input_enabled == false`. |
+| `_process(delta)` | `float` | void | Polls `cursor_left/right/up/down` every frame; first press moves immediately, held press repeats every `CURSOR_REPEAT_DELAY`. Skipped if `input_enabled == false`. |
 | `_try_move_cursor(dir)` | `Vector2i` | void | Moves cursor by `dir` if the target cell is in-bounds. |
 | `_set_cursor(cell)` | `Vector2i` | void | Updates `cursor_cell`, emits `cursor_moved`, redraws overlay. No-op if unchanged. |
-| `_redraw_overlay()` | — | void | Clears layer-1 tiles, redraws `path_cells` + cursor. |
+| `_redraw_overlay()` | — | void | Clears `OVERLAY_LAYER` tiles, redraws `path_cells` + cursor. |
 
 **Porting note:** `compute_path_for` is the only pathfinding entry point
-used by `BattleManager` — a port just needs *a* 4-directional A* with
-temporary-solid support behind this same signature; Godot's `AStarGrid2D`
-itself doesn't need to survive the port.
+used by `BattleActions`/`EnemyAI` — a port just needs *a* 4-directional A*
+with temporary-solid support and the optional start-relative step cap behind
+this same signature; Godot's `AStarGrid2D` itself doesn't need to survive the
+port.
 
 ---
 
-## 7. `UIPanel extends TileMap` (the battle action menu)
+## 7. `UIPanel extends SlidingPanel` (the battle action menu)
 
-Slide-in/out MAGIC/ATTACK/END panel + HP/ATK/DEF/MP display.
+Slide-in/off-screen MAGIC/ATTACK/END panel + HP/ATK/DEF/MP display. The two
+WindowLayer panels share a small base chain: `WindowPanel`
+(`scripts/ui/window_panel.gd`) handles the CanvasLayer/camera-zoom mismatch and
+painted-height measurement; `SlidingPanel` (`scripts/ui/sliding_panel.gd`) adds
+the slide animation and `opened`/`closed` signals. `UIPanel` only owns the
+action buttons, stats labels and the `menu_toggle` key.
 
-**Fields:** `ACTIONS = ["attack","magic","end"]`, `SLIDE_TIME = 0.35`,
-`CLICK_FLASH_COLOR`, `CLICK_FLASH_TIME = 0.15`, `is_open: bool`,
-`_buttons: Array[Button]` (3, scene-bound), label refs for HP/ATK/DEF/MP,
-`_message_label: Label` (built in code).
+| Shared base member | Description |
+|---|---|
+| `WindowPanel.FALLBACK_ZOOM` | Scale used when no `Camera2D` is active. |
+| `WindowPanel._match_camera_zoom()` | Matches the world camera's zoom (compensates for `CanvasLayer` ignoring zoom). |
+| `WindowPanel._painted_height(fallback_px)` | Measures the painted tile height, falling back to a supplied value. |
+| `SlidingPanel.SLIDE_TIME` | Shared slide duration (`0.35s`). |
+| `SlidingPanel.opened` / `closed` | Emitted when the slide-in starts / slide-out finishes. |
+| `SlidingPanel.open()` / `close()` | Public, caller-driven open/close; never toggles on its own. |
+| `SlidingPanel._slide_in()` / `_slide_out()` | Animate between the computed shown/hidden positions. |
+| `SlidingPanel._on_slide_in_finished()` | Hook for subclasses after the slide-in completes. |
 
-**Signals:** `opened`, `closed`, `action_chosen(action: String)`.
+**Fields:** `ACTIONS := MenuCommands.ACTIONS` (`["attack", "magic", "end"]`),
+`palette: UIPalette` (`@export`, preloaded from `ui_palette.tres`),
+`FALLBACK_PANEL_HEIGHT_PX`, `CLICK_FLASH_TIME`,
+`_buttons: Array[Button]` (3, scene-bound), label refs for HP/ATK/DEF/MP.
+
+**Signals:** `action_chosen(action: String)`; `opened`/`closed` are inherited
+from `SlidingPanel`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Registers the `menu_toggle` input action, matches camera zoom, builds `_message_label`, computes shown/hidden positions, starts hidden, wires each button's `pressed` to `_on_option_pressed`. |
-| `_build_message_label()` | — | void | Constructs the one label not scene-authored (the transient "OUT OF RANGE"/"NOT ENOUGH MP" line). |
-| `update_stats(player)` | `Unit` | void | Writes `HP x/y`, `ATK x`, `DEF x`, `MP x/y` into the four labels. |
-| `flash_message(text)` **(async)** | `String` | void | Shows `text` in `_message_label` for 1s, then clears it. |
-| `close()` | — | void | Slides out, only if currently open and not mid-slide. Caller-driven — the panel never auto-closes on a failed action. |
-| `open()` | — | void | Slides in, only if currently closed and not mid-slide. |
-| `_on_option_pressed(index)` | `int` | void | Announces the button's own label text via `DialogueUI`, flashes the button, emits `action_chosen(ACTIONS[index])`. |
-| `_flash_button(button)` | `Button` | void | Tints `button` yellow then tweens back to white. |
-| `_match_camera_zoom()` | — | void | Scales this node to match the active `Camera2D`'s zoom (compensates for `CanvasLayer` ignoring camera zoom). |
-| `_input(event)` | `InputEvent` | void | Handles `menu_toggle` (Tab) to open/close; consumes the event so Godot's native focus-cycling doesn't also react to Tab. |
-| `_slide_in()` **(async)** | — | void | Sets `is_open = true`, emits `opened` *before* the tween finishes, tweens into `_shown_position`, then grabs focus on the first button. |
-| `_slide_out()` **(async)** | — | void | Tweens into `_hidden_position`, then hides, sets `is_open = false`, emits `closed`. |
-| `_panel_height()` | — | `float` | Reads back the painted tile area's height (× scale) for slide distance. |
-| `_ensure_menu_toggle_action()` | — | void | Registers the `menu_toggle` input action bound to Tab, if not already present. |
+| `_ready()` | — | void | Calls `SlidingPanel._ready()` (zoom match, slide positions, initial hidden state), then wires each button's `pressed` to `_on_option_pressed`. |
+| `_fallback_panel_height()` | — | `float` | Supplies this panel's fallback height to `SlidingPanel._panel_height()`. |
+| `_on_slide_in_finished()` | — | void | Grabs focus on the first button once the panel has arrived. |
+| `update_stats(player)` | `Unit` | void | Refreshes the HP/ATK/DEF/MP labels. |
+| `_on_option_pressed(index)` | `int` | void | Announces the button's own text, flashes it, and emits `action_chosen(ACTIONS[index])`. |
+| `_input(event)` | `InputEvent` | void | Handles `InputActions.MENU_TOGGLE` (Tab), consuming the event so focus-cycling does not also see it. |
 
 **Porting note:** `opened`/`closed`/`action_chosen` are the entire contract
-`BattleManager` depends on — a port's equivalent widget just needs those
-three events and the `open()`/`close()`/`update_stats()`/`flash_message()`
-calls; the tile-painted rendering and Tab-vs-focus quirk are Godot-specific
-and don't need to survive.
+`BattleManager` depends on — a port's equivalent widget needs those three
+events plus `open()`/`close()`/`update_stats()`; the tile-painted rendering
+and Tab/focus quirk are Godot-specific and do not need to survive.
 
 ---
 
-## 8. `DialogueUI extends TileMap` (status/announcement bar)
+## 8. `DialogueUI extends SlidingPanel` (status/announcement bar)
 
-Bottom-of-screen slide-in panel for one-line system messages.
+Bottom-sliding panel for short status messages. Sliding, `opened`/`closed`
+and the `open()`/`close()` API come from `SlidingPanel`; this class only
+computes the bottom-anchored shown position and owns the announcement text.
 
-**Fields:** `SLIDE_TIME = 0.35`, `ANNOUNCE_TIME = 1.6`, `BOTTOM_MARGIN = 8.0`,
-`is_open: bool`, `_manual_open: bool`, `_sliding: bool`.
+**Fields:** `ANNOUNCE_TIME`, `BOTTOM_MARGIN`, `FALLBACK_PANEL_HEIGHT_PX`,
+`FALLBACK_TILE_PX`, `_manual_open: bool`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Registers `dialogue_toggle` action, matches camera zoom, computes shown/hidden positions, starts hidden. |
-| `_compute_shown_position()` | — | `Vector2` | Anchors the panel so its *painted content's* bottom edge sits `BOTTOM_MARGIN` above the real viewport bottom, reading actual viewport size + painted tile bounds rather than a guessed constant. |
-| `announce(text)` **(async)** | `String` | void | Sets the label text, slides in if not already open, holds `ANNOUNCE_TIME`, then slides out — unless `_manual_open` is set, or a newer `announce()` call already replaced the text. |
-| `_input(event)` | `InputEvent` | void | Handles `dialogue_toggle` (D) — toggles `_manual_open` and slides accordingly. |
-| `_slide_in()` **(async)** | — | void | Same pattern as `UIPanel._slide_in()` minus the signal/focus parts. |
-| `_slide_out()` **(async)** | — | void | Same pattern as `UIPanel._slide_out()`. |
-| `_panel_height()` | — | `float` | Same idea as `UIPanel._panel_height()`. |
-| `_match_camera_zoom()` | — | void | Duplicate of `UIPanel`'s version. |
-| `_ensure_dialogue_toggle_action()` | — | void | Registers `dialogue_toggle` bound to D. |
+| `_ready()` | — | void | Sets `_slide_from_bottom = true` before calling `SlidingPanel._ready()`. |
+| `_fallback_panel_height()` | — | `float` | Supplies this panel's fallback height. |
+| `_compute_shown_position()` | — | `Vector2` | Anchors the painted content's bottom edge just above the viewport's bottom edge. |
+| `announce(text)` **(async)** | `String` | void | Shows/keeps the panel open, sets the text, waits `ANNOUNCE_TIME`, then auto-hides unless manually pinned. |
+| `_input(event)` | `InputEvent` | void | Handles `dialogue_toggle` (D), toggling `_manual_open` and sliding accordingly. |
 
 **Porting note:** only `announce(text)` is called from outside this file
-(by `BattleManager` and `UIPanel`) — that's the whole surface a port needs
-to replicate; the manual-toggle/slide mechanics can be reimplemented however
+(by `BattleActions`, `BattleOutcome` and `UIPanel`) — that's the whole surface a port needs to
+replicate; the manual-toggle/slide mechanics can be reimplemented however
 fits the target UI framework.
 
 ---
 
 ## 9. `WeaponFx extends Sprite2D` (attack swing effect)
 
-**Fields:** `ATTACK_FRAMES: {Dir: [int,int]}` (2-frame swing per cardinal
-direction), `FRAME_TIME = 0.14`, `_playing: bool`.
+**Fields:** `ATTACK_FRAMES: {Unit.Dir: [int,int]}` (2-frame swing per
+cardinal direction), `FRAME_TIME = 0.14`, `_playing: bool`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
 | `_ready()` | — | void | Starts hidden, frame 0. |
-| `play_swing(at_position, direction)` **(async)** | `Vector2, int` | void | No-op if already playing. Positions itself, shows, steps through the 2 frames for `direction`, then hides. Not awaited by its caller (`BattleManager`) — plays concurrently rather than blocking the turn. |
+| `play_swing(at_position, direction)` **(async)** | `Vector2, Unit.Dir` | void | No-op if already playing. Positions itself, shows, steps through the 2 frames for `direction`, then hides. Not awaited by its caller (`BattleActions`/`EnemyAI`) — plays concurrently rather than blocking the turn. |
 
-`Dir` enum values (`DOWN,LEFT,RIGHT,UP` = `0,1,2,3`) are shared by
-convention with `PlayerUnit.Dir`/`EnemyUnit.Dir` — a caller's `facing` int
-passes straight through as `direction` with no translation. **A port must
-preserve this same ordinal mapping** or translate explicitly at the call
-site.
+`Unit.Dir` (`DOWN,LEFT,RIGHT,UP` = `0,1,2,3`) is the single shared direction
+enum, so any unit's `facing` passes straight through as `direction` with no
+translation. **A port must preserve this ordinal mapping** or translate
+explicitly at the call site.
 
 ---
 
 ## 10. `FadeOverlay extends CanvasLayer` (screen transitions)
 
+**Fields:** `palette: UIPalette` (`@export`, preloaded from
+`ui_palette.tres`); `fade_color` supplies the overlay colour.
+
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` | — | void | Builds a full-screen transparent-white `ColorRect` on layer 100. |
+| `_ready()` | — | void | Builds a full-screen transparent `ColorRect` (palette `fade_color`) on layer 100. |
 | `snap_opaque()` | — | void | Sets alpha to 1 instantly (no tween). |
 | `snap_transparent()` | — | void | Sets alpha to 0 instantly. |
 | `fade_out(duration=0.4)` **(async)** | `float` | void | Tweens alpha 0→1. |
 | `fade_in(duration=0.4)` **(async)** | `float` | void | Tweens alpha 1→0. |
 
-Fades to **white**, not black/transparent-black — intentional, matches the
+The shipped palette fades to **white**, not black — intentional, matches the
 GB build's palette-fade endpoint (see `CODEBASE.md ## 7`). Keep this if the
 port cares about that visual parity; otherwise it's an arbitrary color
 choice.
 
 ---
 
-## 11. `BattleManager extends Node2D` — turn/combat orchestrator
+## 10a. `ResultScreen extends CanvasLayer` (end-of-battle illustration)
 
-This is the class that actually implements "turn-based mechanics" — every
-other class above is a subsystem it drives. See `CODEBASE.md ## 6` for the
-full narrative; this is the flat method list.
+Full-screen result picture shown by `BattleOutcome.finish()` before the
+return to the title screen. Built entirely in code, with its backdrop colour
+coming from the shared palette resource.
 
-**Fields:** `TurnState{PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER}`,
-combat constants (`ATTACK_RANGE=1`, `MAGIC_RANGE=2`, `MAGIC_COST=3`,
-`MAGIC_DAMAGE=8`, `PLAYER_MOVE_RANGE=4`, `ENEMY_MOVE_RANGE=4`,
-`PLAYER_START`), references to `grid_map`, `player`, `weapon_fx`,
-`ui_panel`, `dialogue`, `enemies: Array[EnemyUnit]`, `_fade: FadeOverlay`,
-`state: TurnState`.
+**Fields:** `RESULT_IMAGE` (`preload` of `art/result_screen.png`),
+`palette: UIPalette` (`@export`, preloaded from `ui_palette.tres`),
+`FADE_TIME = 0.3`, private `_root: Control`.
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `_ready()` **(async)** | — | void | Places `player` at `PLAYER_START`; discovers every `EnemyUnit` child into `enemies`; de-stacks any enemy sharing a cell with something else (`_find_free_cell`); creates and snaps `FadeOverlay` opaque; wires `grid_map`/`ui_panel` signals; fades in. |
+| `_ready()` | — | void | Sets layer 50 and builds the transparent root, palette-coloured backdrop and full-screen `TextureRect` (nearest filtering, aspect-covered). |
+| `show_result()` **(async)** | — | void | Tweens the root's alpha from 0 to 1 over `FADE_TIME`. |
+
+Note the layer: 50 keeps it below `FadeOverlay` (100), so the white fade can
+cover it on the way out.
+
+---
+
+## 11. `BattleManager extends Node2D` — turn-state orchestrator
+
+`BattleManager` owns the turn-state machine and the scene signal wiring. The
+individual rules live in the RefCounted helpers below, so this class only
+decides whose turn it is and what happens next. See `CODEBASE.md ## 6` for
+the narrative.
+
+**Fields:** `TurnState{PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER}`,
+`scene_paths: ScenePaths` (`@export`, preloaded from
+`scene_paths.tres`), references to `grid_map`, `player`, `weapon_fx`, `ui_panel`, `dialogue`,
+`enemies: Array[EnemyUnit]`, `_fade: FadeOverlay`, `_actions: BattleActions`,
+`_enemy_ai: EnemyAI`, `_outcome: BattleOutcome`, `state: TurnState`,
+`_has_moved: bool` (true once the player's move has landed this turn).
+
+| Method | Params | Returns | Description |
+|---|---|---|---|
+| `_ready()` **(async)** | — | void | Uses `BattleSetup` to discover enemies and resolve start cells; creates and snaps `FadeOverlay` opaque; builds `BattleActions`, `EnemyAI` and `BattleOutcome`; wires `grid_map`/`ui_panel` signals; fades in. |
 | `_on_panel_opened()` | — | void | Refreshes stat display, disables grid input. |
 | `_on_panel_closed()` | — | void | Re-enables grid input. |
-| `_on_confirm_pressed(cell)` **(async)** | `Vector2i` | void | **Move step.** Ignored outside `PLAYER_TURN` or while the panel is open. Computes a path to `cell` (blocked by all living enemies), truncates it to `PLAYER_MOVE_RANGE` if longer, walks it, announces if truncated, then auto-opens `ui_panel`. |
-| `_on_action_chosen(action)` | `String` | void | Dispatches `UIPanel.action_chosen` → `_try_player_attack(false)` / `_try_player_attack(true)` / (close panel + `_start_enemy_turn()`). |
-| `_try_player_attack(is_magic)` **(async)** | `bool` | void | **Act step.** Auto-targets `_nearest_enemy`. Validates MP (magic) and range, flashing a rejection message and returning early on failure — panel stays open. On success: faces target, plays swing (physical only), applies damage, plays attack animation, refreshes stats, closes panel, announces the hit/kill, plays the target's defeat animation if it died, then either ends the battle (`_all_enemies_defeated()`) or hands off to `_start_enemy_turn()`. |
-| `_start_enemy_turn()` **(async)** | — | void | Each living enemy, in array order: paths adjacent to the player if not already (blocked by every *other* living enemy + the player), then attacks if in range. Breaks early if the player dies mid-loop. Ends in `_end_battle("GAME OVER", player)` or back to `PLAYER_TURN`. |
-| `_adjacent_cell_near(target, from)` | `Vector2i, Vector2i` | `Vector2i` | Picks whichever in-bounds cell orthogonally adjacent to `target` is closest to `from`. |
-| `_distance(a, b)` | `Vector2i, Vector2i` | `int` | Manhattan distance. |
-| `_nearest_enemy(from)` | `Vector2i` | `EnemyUnit?` | Nearest living enemy by Manhattan distance, ties broken by array order; `null` if none alive. |
-| `_all_enemies_defeated()` | — | `bool` | True iff every enemy in `enemies` is dead. |
-| `_living_enemy_cells(excluding=null)` | `EnemyUnit?` | `Array[Vector2i]` | Every living enemy's `grid_pos`, optionally leaving one out (used when that one is the enemy currently pathing). |
-| `_find_free_cell(near, occupied)` | `Vector2i, Array[Vector2i]` | `Vector2i` | Square-ring search outward from `near` for the nearest cell not in `occupied`. Only used once, in `_ready()`, to un-stack a duplicated enemy node. |
-| `_end_battle(message, defeated=null)` **(async)** | `String, Unit?` | void | Sets `GAME_OVER`. If `defeated` given, plays its defeat animation. Announces `message` ("GAME WON"/"GAME OVER"), fades out, returns to the title scene. |
+| `_on_confirm_pressed(cell)` **(async)** | `Vector2i` | void | **Move step.** Ignored outside `PLAYER_TURN`, while the panel is open, or once `_has_moved` is set. Delegates to `BattleActions.move_player()`; on success sets `_has_moved` and opens `ui_panel`, on failure leaves the turn in `PLAYER_TURN`. |
+| `_on_action_chosen(action)` **(async)** | `String` | void | Dispatches `UIPanel.action_chosen` against `MenuCommands.ATTACK` / `MAGIC` / `END_TURN` → `_handle_player_attack(false)` / `_handle_player_attack(true)` / (close panel + `_start_enemy_turn()`). |
+| `_handle_player_attack(is_magic)` **(async)** | `bool` | void | Sets `BUSY`, delegates to `BattleActions.player_attack()`, restores `PLAYER_TURN` on failure, ends the battle on victory, or starts the enemy turn. |
+| `_start_enemy_turn()` **(async)** | — | void | Sets `ENEMY_TURN`, delegates to `EnemyAI.run_turn()`, ends the battle on player death, otherwise clears `_has_moved` and returns to `PLAYER_TURN`. |
+| `_end_battle(message, defeated=null)` **(async)** | `String, Unit?` | void | Sets `GAME_OVER` and delegates presentation/transition to `BattleOutcome.finish()`. |
+
+### 11a. `BattleSetup extends RefCounted`
+
+Scene-level battle setup, kept separate from the turn loop.
+
+| Method | Params | Returns | Description |
+|---|---|---|---|
+| `collect_enemies(root)` | `Node` | `Array[EnemyUnit]` | **Static.** Collects every direct `EnemyUnit` child under `root`, in scene order. |
+| `resolve_start_positions(player, enemies, grid)` | `Unit, Array[EnemyUnit], TacticsGrid` | void | **Static.** Ensures the player and each enemy start on a unique, walkable cell, moving blocked/duplicate/off-grid units to the nearest free cell. The shipped scene already gives each unit a distinct `start_cell` in its stats `.tres`; this is the safety net for blocked terrain and future duplicated enemies. |
+
+### 11b. `BattleActions extends RefCounted`
+
+Player movement and ATTACK/MAGIC resolution, including their dialogue/UI
+feedback. Constructed with the battle's `PlayerUnit`, enemies, grid, UI panel,
+`DialogueUI` and `WeaponFx`.
+
+**Fields:** none — ranges, MP cost and magic damage come from the player's
+`UnitStats` resource (`attack_range`, `magic_range`, `magic_cost`,
+`magic_damage`, `move_range`).
+
+| Method | Params | Returns | Description |
+|---|---|---|---|
+| `move_player(cell)` **(async)** | `Vector2i` | `bool` | Computes a path with living enemies as blockers and capped at `player.stats.move_range`, walks it, announces a truncated move, and returns whether the unit moved. |
+| `player_attack(is_magic)` **(async)** | `bool` | `bool` | Auto-targets the nearest living enemy. Validates MP/range and announces failures without changing the turn. On success: faces target, plays the physical swing effect, applies damage, plays the attack animation, refreshes stats, closes the panel, announces the hit/kill, and plays the target's defeat animation. |
+
+### 11c. `EnemyAI extends RefCounted`
+
+Enemy-turn behavior. Constructed with the enemies, player, grid and
+`WeaponFx`.
+
+**Fields:** `ENEMY_TURN_DELAY`.
+
+| Method | Params | Returns | Description |
+|---|---|---|---|
+| `run_turn()` **(async)** | — | void | Waits `ENEMY_TURN_DELAY`, then each living enemy paths adjacent to the player (blocked by other enemies + the player, capped at that enemy's `stats.move_range`) and attacks within its `stats.attack_range`. Stops early if the player dies. |
+
+### 11d. `BattleOutcome extends RefCounted`
+
+End-of-battle presentation and scene transition. Constructed with the host
+node, dialogue panel, fade overlay and title-scene path.
+
+**Fields:** `RESULT_SCREEN_TIME`.
+
+| Method | Params | Returns | Description |
+|---|---|---|---|
+| `finish(message, defeated=null)` **(async)** | `String, Unit?` | void | Plays the defeated unit's animation, announces the result, shows the full-screen result illustration for `RESULT_SCREEN_TIME`, fades out, and changes to the title scene. |
+
+Combat queries live on `Combat` (`distance`, `nearest_enemy`,
+`living_enemy_cells`, `all_enemies_defeated`), and grid searches live on
+`TacticsGrid` (`adjacent_cell_near`, `find_free_cell`).
 
 ### Turn state machine
 
@@ -304,15 +466,15 @@ distinct enum value, as long as input stays gated for the same window.
 Not part of the turn-based system, listed for completeness since they're in
 the same project.
 
-### `title_screen.gd extends Control` (no `class_name`)
+### `scripts/title/title_screen.gd extends Control` (no `class_name`)
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
 | `_ready()` | — | void | Wires each of 3 buttons' `pressed` to `_on_option_chosen`, focuses the first. |
-| `_unhandled_input(event)` | `InputEvent` | void | Up/down moves focus between the 3 options; `ui_accept` confirms the focused one. |
-| `_on_option_chosen(i)` **(async)** | `int` | void | Option 2 (Multiplayer) does nothing (matches GB). Options 0/1 (Start/Continue) fade out and load `main.tscn` — identical behavior for both, no save system exists. |
+| `_input(event)` | `InputEvent` | void | `cursor_up/down` move focus between the 3 options and `confirm` confirms the focused one; these events are consumed before the Button's native `ui_*` navigation can also react. |
+| `_on_option_chosen(i)` **(async)** | `int` | void | Option 2 (Multiplayer) does nothing (matches GB). Options 0/1 (Start/Continue) fade out and change to `scene_paths.battle_scene` (`resources/scene_paths.tres`, `res://scenes/main.tscn`) — identical behavior for both, no save system exists. |
 
-### `title_screen_pointer.gd extends Sprite2D` (no `class_name`)
+### `scripts/title/title_screen_pointer.gd extends Sprite2D` (no `class_name`)
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
@@ -334,8 +496,8 @@ equivalent in the target — everything else above is plain logic/data:
 | `Tween` (`create_tween().tween_property(...)`) | movement steps, panel slides, fade, button flash | Any interpolation/animation system driving position, color, or alpha over time |
 | Signals (`confirm_pressed`, `cursor_moved`, `opened`, `closed`, `action_chosen`) | `TacticsGrid`, `UIPanel` → `BattleManager` | An event/observer/callback system — `BattleManager` never polls, it only reacts |
 | `AStarGrid2D` | `TacticsGrid.compute_path_for` | Any 4-directional A* with temporary-solid-cell support |
-| `@export` fields (`stats`, `grid_pos`, `pointer_offset`) | `PlayerUnit`, `EnemyUnit`, `Unit`, `title_screen_pointer.gd` | Externally-authored/serialized instance data (level/scene editor fields, or a config file per instance) |
+| `@export` fields (`stats`, `palette`, `scene_paths`, `pointer_offset`, `margin`, `grid`) | `PlayerUnit`, `EnemyUnit`, `UIPanel`, `FadeOverlay`, `ResultScreen`, `BattleManager`, `scripts/title/title_screen.gd`, `BattleCamera`, `scripts/title/title_screen_pointer.gd` | Externally-authored/serialized instance data (`.tres` resources, level/scene editor fields, or a config file per instance) |
 | `@onready` scene-tree lookups (`$Path/To/Node`) | most `_ready()` methods | Explicit references injected/wired at construction time |
-| `CanvasLayer` ignoring `Camera2D` zoom (`_match_camera_zoom()` workaround) | `UIPanel`, `DialogueUI` | Only relevant if the target has the same "UI layer ignores world camera zoom" behavior — otherwise this workaround has nothing to port |
-| `get_tree().change_scene_to_packed(...)` | `_end_battle`, `_on_option_chosen` | Whatever scene/state transition mechanism the target uses |
-| `InputMap.add_action` at runtime (`menu_toggle`, `dialogue_toggle`) | `UIPanel`, `DialogueUI` | Static input bindings are simplest in most other engines — this only exists because Godot's input actions are normally defined in project settings, not code |
+| `CanvasLayer` ignoring `Camera2D` zoom (`WindowPanel._match_camera_zoom()` workaround) | `UIPanel`, `DialogueUI` (shared via `WindowPanel`/`SlidingPanel`) | Only relevant if the target has the same "UI layer ignores world camera zoom" behavior — otherwise this workaround has nothing to port |
+| `get_tree().change_scene_to_file(...)` | `BattleOutcome.finish`, `title_screen._on_option_chosen` | Whatever scene/state transition mechanism the target uses |
+| Project input actions (`menu_toggle` = Tab, `dialogue_toggle` = D, `cursor_*` = arrows, `confirm` = Enter/Space) | `project.godot` `[input]`, names mirrored by `InputActions` | Static input bindings in the target's own config — no runtime registration |
