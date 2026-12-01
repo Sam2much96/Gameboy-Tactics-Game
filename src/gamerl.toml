@@ -1,0 +1,9 @@
+# gamerl v2: how the platform builds this game (https://v2.suricaterra.com/setup/SKILL.md).
+[environment]
+context = "environment"
+
+# The Play button: the GBDK Game Boy ROM, running in a web Game Boy emulator.
+# Built for main on every push and for every task's run.
+[targets.game]
+script = ".gamerl/game.sh"
+timeout_minutes = 30

@@ -14,18 +14,7 @@ case "$MODE" in
     *) echo "Unknown option: $MODE"; echo "$USAGE"; exit 1 ;;
 esac
 
-# ── Step 1: always generate song data and compile the ROM ─────────────────
-case "$(uname -s)-$(uname -m)" in
-    Linux-x86_64)  MOD2GBT=src/mod2gbt.linux-x86_64 ;;
-    Darwin-arm64)  MOD2GBT=src/mod2gbt.mac-arm64 ;;
-    *) echo "No mod2gbt binary bundled for $(uname -s)-$(uname -m)."
-       echo "Build it from https://github.com/AntonioND/gbt-player (gb/legacy_gbdk/mod2gbt) and add it to src/."
-       exit 1 ;;
-esac
-
-echo "=== Generating song data ==="
-"$MOD2GBT" src/video_demo.mod song 2
-
+# ── Step 1: always compile the ROM (src/Makefile converts the music too) ──
 echo "=== Building ROM ==="
 make
 

@@ -2,8 +2,7 @@
 
 A turn-based tactics game in Godot 4.7, styled after the Game Boy. You fight one battle on
 each map in `Map/`, and winning the last one wins the game. `CODEBASE.md` walks through the
-code, `ASSETS.md` lists where the assets came from, and `AGENTS.md` holds the rules for
-coding agents.
+code, and `ASSETS.md` lists where the assets came from.
 
 ## Collision atlas: which tiles block movement
 

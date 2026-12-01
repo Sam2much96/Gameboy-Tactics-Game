@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- The play page: binjgb's simple.html (MIT; layout from GB Studio, MIT) with the game's title and its keys. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gameboy Tactics</title>
+  <link rel="stylesheet" href="simple.css">
+  <style>
+    #keys {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
+      padding: 6px 12px; text-align: center; font-size: 13px;
+      background: rgba(3, 25, 33, 0.85); color: #cfe8d0;
+    }
+    #keys kbd { font-family: inherit; padding: 0 4px; border: 1px solid #5a7d6a; border-radius: 3px; }
+    /* Fit the whole screen in the window: binjgb's column layout lets the canvas grow past it. */
+    #game canvas { flex: 1 1 0; min-height: 0; width: 100%; }
+    @media (hover: hover) { #game { height: calc(100% - 32px); } }
+    @media (hover: none) { #keys { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <canvas id="mainCanvas" width="160" height="144">No Canvas Support</canvas>
+  </div>
+  <div id="controller">
+    <div id="controller_dpad">
+      <div id="controller_left"></div>
+      <div id="controller_right"></div>
+      <div id="controller_up"></div>
+      <div id="controller_down"></div>
+    </div>
+    <div id="controller_select" class="capsuleBtn">Select</div>
+    <div id="controller_start" class="capsuleBtn">Start</div>
+    <div id="controller_b" class="roundBtn">B</div>
+    <div id="controller_a" class="roundBtn">A</div>
+  </div>
+  <div id="keys">
+    <kbd>Arrows</kbd> move &nbsp; <kbd>X</kbd> A &nbsp; <kbd>Z</kbd> B &nbsp;
+    <kbd>Enter</kbd> Start &nbsp; <kbd>Tab</kbd> Select &nbsp; <kbd>Shift</kbd> fast-forward &nbsp; <kbd>[</kbd> <kbd>]</kbd> palette
+  </div>
+  <script src="binjgb.js"></script>
+  <script src="simple.js"></script>
+</body>
+</html>

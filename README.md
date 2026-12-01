@@ -48,16 +48,16 @@ Silicon) and Linux (x86-64), so you don't need to install them separately.
 ./build.sh all      # both
 ```
 
-`build.sh` converts the music, runs `make` and then launches the game. To
-compile only:
+`build.sh` runs `make` and then launches the game. To compile only:
 
 ```sh
 make                # produces my_game.gb
 make clean          # removes build output
 ```
 
-Plain `make` needs the converted song (`output.c`) to exist, so run
-`./build.sh` at least once first, and again whenever the music changes.
+The ROM is built by `src/Makefile` (the root `Makefile` runs it and copies the
+ROM up), so `make -C src` works on its own too. It converts the song to
+`src/output.c` whenever `src/video_demo.mod` changes.
 
 ## Working with assets
 
@@ -97,7 +97,7 @@ Images must follow the Game Boy's limits, or the conversion will be wrong:
   tiles, so those tiles would show up flipped in the game.
 
 If `png2asset` prints any `Error:` or `Warning:` lines, fix the image and
-convert it again. Then add the new `.o` file to `OBJS` in the `Makefile`.
+convert it again. Then add the new `.o` file to `OBJS` in `src/Makefile`.
 
 ### Battle tileset and maps
 
@@ -168,7 +168,7 @@ yourself.
 
 The song is `src/video_demo.mod`. Edit it in
 [OpenMPT](https://openmpt.org) using its Game Boy template, then run
-`./build.sh`. The build converts it with `mod2gbt`, which writes `output.c`.
+`./build.sh`. The build converts it with `mod2gbt`, which writes `src/output.c`.
 
 ### Tiled maps (not used by the battle)
 
