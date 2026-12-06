@@ -36,10 +36,12 @@ shows them.
 | Small stones | (5,0) (7,0) |
 | Cactus | (21,0) |
 | Big plants | (7,1) (6,2) |
-| Tree trunks and walls | (0,1) (1,1) (21,1) |
+| Big tree: canopy | (20,1) |
+| Big tree: trunk | (21,1) (22,1) (23,1) (0,1) (1,1) |
+| Big tree: roots | (10,1) (11,1) (1,2) (2,2) (5,2) |
 | Waterfall (animated) | (8,1) |
 | Lake water (animated) | (17,1) |
-| Cliffs and rock | (14,1) (16,1) (20,1) (14,2) (15,2) (16,2) |
+| Cliffs and rock | (14,1) (16,1) (14,2) (15,2) (16,2) |
 
 Every other terrain tile is walkable: grass, sand, dunes, paths, stairs, the skeleton.
 (9,1) and (18,1) aren't tiles of their own: they're the second animation frames of the
@@ -114,6 +116,10 @@ runs, but that tile has no collision until you add it here.
   `res://resources/terrain_tileset.tres`, not a new TileSet. That way the map you paint
   uses the same collision. Maps play in file-name order. Any cell inside the map's
   rectangle that you leave empty can't be walked on.
+- **Where the treasure chest goes on a map:** add a `Marker2D` child named
+  `ChestSpot` to the map scene and drag it onto a cell. The chest goes on the cell the
+  marker is in. A map without one keeps the chest at its default spot in
+  `scenes/main.tscn`. `Water_Map` has one at the foot of the big tree.
 
 ### Checking a change
 

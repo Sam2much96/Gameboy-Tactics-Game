@@ -26,6 +26,10 @@ var mp: int
 
 var facing: Dir = Dir.DOWN
 
+## Emitted as the unit starts each step of move_along(), with the cell it is
+## stepping into, so the camera can follow a walking unit.
+signal stepped(cell: Vector2i)
+
 ## Runtime cell. Subclasses copy their UnitStats.start_cell into this during
 ## _ready(), before battle_manager.gd lays out the battlefield, so start
 ## positions live in .tres data rather than scene/code literals.
@@ -59,6 +63,7 @@ func move_along(path: Array[Vector2i]) -> void:
 		facing = _direction_from_delta(step - path[i - 1])
 		_apply_frame()
 		grid_pos = step
+		stepped.emit(step)
 		var tween := create_tween()
 		tween.tween_property(self, "position", grid_to_world(step), STEP_TIME)
 		await tween.finished

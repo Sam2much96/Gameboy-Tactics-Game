@@ -220,6 +220,8 @@ script = ExtResource("17_mfx")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1417517611 node_paths=PackedStringArray("grid")]
 script = ExtResource("13_cam")
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
 margin = 4.0
 grid = NodePath("../TileMap")
 

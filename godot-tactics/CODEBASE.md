@@ -165,7 +165,10 @@ on physics layer 0 of `resources/terrain_tileset.tres` — the one TileSet the
 battle grid and every map share. Which tiles block (water, cliffs, hedges, tree
 trunks, crystals, bushes, cacti) is edited there, in the TileSet editor's
 Paint > Physics Layer 0; `TacticsGrid.is_walkable()` reads it and the A* grid
-marks those cells solid. The camera reframes on `board_changed`. Winning
+marks those cells solid. The camera (`BattleCamera`) uses a fixed whole-number zoom from
+`view_cells` (about 14 x 8 cells on screen) rather than fitting the board, and
+follows the cursor and any walking unit (`Unit.stepped`), clamped to the
+board's edge; it re-clamps on `board_changed`. Winning
 a map that is not the last announces `MAP N OF M CLEAR` and reloads the battle
 scene on the next map (`BattleOutcome.next_map()`); winning the last one plays
 the GAME WON ending.

@@ -1,62 +1,81 @@
 class_name BattleCamera
 extends Camera2D
 
-## Frames the entire battlefield instead of a fixed hardcoded view: zoom is
-## derived from the grid's real extent and the current viewport, so the whole
-## board stays visible and this can't go stale when the grid size or window
-## size changes.
+## Shows the battlefield up close and follows the action: the zoom is fixed
+## (the same on every map, from `view_cells` and the viewport), and the camera
+## scrolls to whatever it is told to focus on — the cursor, or a unit while it
+## walks — without ever showing more than `margin` past the board's edge. A
+## board smaller than the view on one axis is centred on that axis.
 
-## Empty world-space margin left around the board, per edge. Authored on the
-## Camera2D node in scenes/main.tscn (not a second default here) so framing is tuned
-## in one place, without editing code.
+## The least number of board cells (columns, rows) to keep on screen. The zoom
+## is the largest whole number that still shows this many, so pixel art stays
+## crisp; with the default viewport that is 5x, about 14 x 8 cells. Lower it
+## to zoom in further, raise it to see more of the board.
+@export var view_cells := Vector2(10, 8)
+
+## Empty world-space margin the camera may show past each board edge.
 @export var margin: float
 
 ## The board to frame. Wired to the scene's TileMap in scenes/main.tscn rather than
 ## looked up by a hardcoded sibling name.
 @export var grid: TacticsGrid
 
+var _focus := Vector2.ZERO
+
 func _ready() -> void:
-	_fit_grid()
-	get_viewport().size_changed.connect(_fit_grid)
+	_fit_zoom()
+	get_viewport().size_changed.connect(_on_view_changed)
 	if grid != null:
-		grid.board_changed.connect(_fit_grid)
+		grid.board_changed.connect(_on_view_changed)
+		grid.cursor_moved.connect(focus_on_cell)
+		_focus = grid.board_size_px() / 2.0
+	position = _clamped(_focus)
+	reset_smoothing()
 
-func _fit_grid() -> void:
-	if grid == null:
-		return
-	var board := _board_bounds()
-	var extent := board.size + Vector2.ONE * margin * 2.0
+## Scroll so `world_pos` is in view (as near the centre as the board allows).
+## `snap` jumps there at once instead of gliding.
+func focus_on(world_pos: Vector2, snap: bool = false) -> void:
+	_focus = world_pos
+	position = _clamped(_focus)
+	if snap:
+		reset_smoothing()
+
+func focus_on_cell(cell: Vector2i) -> void:
+	focus_on(TacticsGrid.grid_to_world(cell))
+
+func _on_view_changed() -> void:
+	_fit_zoom()
+	focus_on(_focus, true)
+
+func _fit_zoom() -> void:
 	var view := get_viewport().get_visible_rect().size
-	if view.x <= 0.0 or view.y <= 0.0 or extent.x <= 0.0 or extent.y <= 0.0:
+	var cell := float(TacticsGrid.CELL_PX)
+	if view.x <= 0.0 or view.y <= 0.0:
 		return
+	var fit := minf(view.x / (view_cells.x * cell), view.y / (view_cells.y * cell))
+	var whole := maxf(floorf(fit), 1.0)
+	zoom = Vector2(whole, whole)
 
-	# Camera2D.zoom is "screen pixels per world unit", so the zoom that fits
-	# the larger axis (in world units) is the smaller of the two ratios.
-	var fit := minf(view.x / extent.x, view.y / extent.y)
-	# Pixel art only stays crisp at whole-number zoom: a fractional zoom like
-	# 5.4 draws some texels 5 screen pixels wide and others 6, which smears
-	# sprites. Round down to the largest integer that still fits; only fall
-	# back to the fractional fit when the board can't fit even at 1x.
-	if fit >= 1.0:
-		fit = floorf(fit)
-	zoom = Vector2(fit, fit)
+## The camera centre that shows `target` while keeping the view inside the
+## board (plus margin) on each axis where the board is larger than the view.
+func _clamped(target: Vector2) -> Vector2:
+	var board := _board_bounds().grow(margin)
+	var half_view := get_viewport().get_visible_rect().size / zoom / 2.0
+	var result := target
+	for axis in 2:
+		if board.size[axis] <= half_view[axis] * 2.0:
+			result[axis] = board.get_center()[axis]
+		else:
+			result[axis] = clampf(
+				target[axis], board.position[axis] + half_view[axis], board.end[axis] - half_view[axis]
+			)
 	# Keep the camera on whole world pixels so texels line up with screen
 	# pixels instead of straddling them.
-	position = board.get_center().round()
+	return result.round()
 
-## World-space rectangle actually occupied by the painted board, taken from
-## the TileMap rather than assuming cells start at (0, 0) or that the board
-## is square. Uses the tile set's real cell size so a tile-size change cannot
-## leave the outermost row/column clipped. Falls back to the grid's nominal
-## extent before any tiles have been painted.
+## World-space rectangle of the playable board, from the grid's own size and
+## cell size so a tile-size change cannot clip the outer row or column.
 func _board_bounds() -> Rect2:
-	var used := grid.get_used_rect()
-	if used.size == Vector2i.ZERO:
-		return Rect2(Vector2.ZERO, grid.board_size_px())
-
-	var cell_size := grid.cell_size_px()
-
-	var top_left := grid.to_global(grid.map_to_local(used.position) - cell_size / 2.0)
-	var last_cell := used.end - Vector2i.ONE
-	var bottom_right := grid.to_global(grid.map_to_local(last_cell) + cell_size / 2.0)
-	return Rect2(top_left, bottom_right - top_left)
+	if grid == null:
+		return Rect2()
+	return Rect2(grid.to_global(Vector2.ZERO), grid.board_size_px())

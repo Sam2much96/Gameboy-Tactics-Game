@@ -20,6 +20,12 @@ enum TurnState { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER }
 @onready var magic_fx: MagicFx = $MagicFx
 @onready var ui_panel: UIPanel = $WindowLayer/UI_Menu
 @onready var dialogue: DialogueUI = $WindowLayer/Dialogue_UI
+@onready var camera: BattleCamera = $Camera2D
+@onready var chest: Sprite2D = $Chest
+
+## Name of the Marker2D a map can place to put the treasure chest on one of
+## its cells; without one the chest keeps its spot in scenes/main.tscn.
+const CHEST_MARKER := &"ChestSpot"
 
 ## Any number of EnemyUnit siblings under the scene root — not a single
 ## hardcoded $Enemy — discovered in _ready() rather than @onready-bound to
@@ -42,8 +48,18 @@ func _ready() -> void:
 	var map := LevelProgress.current_map()
 	if map != null:
 		grid_map.load_map(map)
+		if grid_map.map_markers.has(CHEST_MARKER):
+			chest.position = TacticsGrid.grid_to_world(grid_map.map_markers[CHEST_MARKER])
 	enemies = BattleSetup.collect_enemies(self)
 	BattleSetup.resolve_start_positions(player, enemies, grid_map)
+
+	# The camera is zoomed in, so it follows the cursor (wired in BattleCamera)
+	# and whichever unit is walking, and starts on the player.
+	player.stepped.connect(camera.focus_on_cell)
+	for enemy in enemies:
+		enemy.stepped.connect(camera.focus_on_cell)
+	grid_map.place_cursor(player.grid_pos)
+	camera.focus_on(player.position, true)
 
 	_fade = FadeOverlay.new()
 	add_child(_fade)

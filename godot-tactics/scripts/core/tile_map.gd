@@ -54,6 +54,10 @@ signal board_changed
 ## Playable board size in cells, from cell (0, 0). Set by load_map().
 var board_size := Vector2i(GRID_SIZE, GRID_SIZE)
 
+## The loaded map's Marker2D children, by node name, as board cells (e.g.
+## "ChestSpot" places the treasure chest). Empty when the map has none.
+var map_markers: Dictionary[StringName, Vector2i] = {}
+
 ## Set to false while a menu/UI panel has focus, to suppress grid input —
 ## mirrors GB's main() only reading d-pad/A for the grid when ui_visible == 0.
 var input_enabled: bool = true
@@ -93,7 +97,8 @@ func _rebuild_astar() -> void:
 ## the ground layer in place of the plain grass fill, and makes the map's
 ## extent the playable board. The map is moved so its top-left painted cell is
 ## (0, 0), wherever it was drawn in its own scene; cells it leaves empty
-## inside that rectangle are not walkable. A tile the map uses that this
+## inside that rectangle are not walkable. A Marker2D child of the map marks a
+## spot by name (see map_markers). A tile the map uses that this
 ## TileSet has not registered yet is registered on the fly, so new tiles
 ## painted in a map need no change here. Animated tiles (the waterfall and lake
 ## water) keep animating, as their frames live in the shared TileSet.
@@ -113,6 +118,10 @@ func load_map(map_scene: PackedScene) -> void:
 			coords = map.get_cell_atlas_coords(0, cell)
 			atlas.create_tile(coords)
 		set_cell(BASE_LAYER, cell - used.position, TILE_SOURCE, coords, 0)
+	map_markers.clear()
+	for child in map.get_children():
+		if child is Marker2D:
+			map_markers[child.name] = map.local_to_map(child.position) - used.position
 	map.free()
 
 	board_size = used.size
@@ -281,6 +290,12 @@ func _try_move_cursor(dir: Vector2i) -> void:
 	var target := cursor_cell + dir
 	if is_within_grid(target):
 		_set_cursor(target)
+
+
+## Puts the cursor on `cell` (the battle starts it on the player's cell).
+func place_cursor(cell: Vector2i) -> void:
+	if is_within_grid(cell):
+		_set_cursor(cell)
 
 
 func _set_cursor(cell: Vector2i) -> void:
