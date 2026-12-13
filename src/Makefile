@@ -36,17 +36,24 @@ ifeq ($(strip $(MAP_NAMES)$(MAP_DIRS)),)
     $(error No maps found: export at least one map from GBMB into Maps)
 endif
 
-# The order the maps are played in: Maps/order.txt names them one per line
+# The maps that are played, in order: Maps/order.txt names them one per line
 # (a flat map by its file name, a map folder by its folder name; # starts a
-# comment).  Maps it doesn't list are played after the listed ones, in
-# alphabetical order.
+# comment).  A map it doesn't list isn't played.  Without an order.txt every
+# map is played, in alphabetical order.
 MAP_KEYS  := $(MAP_NAMES) $(notdir $(MAP_DIRS))
 MAP_ORDER := $(shell sed -e 's/\#.*//' Maps/order.txt 2>/dev/null)
 MAP_UNKNOWN := $(filter-out $(MAP_KEYS),$(MAP_ORDER))
 ifneq ($(strip $(MAP_UNKNOWN)),)
     $(error Maps/order.txt names maps that don't exist: $(MAP_UNKNOWN))
 endif
-MAP_SEQ   := $(MAP_ORDER) $(filter-out $(MAP_ORDER),$(MAP_KEYS))
+ifeq ($(wildcard Maps/order.txt),)
+    MAP_SEQ := $(MAP_KEYS)
+else
+    MAP_SEQ := $(MAP_ORDER)
+endif
+ifeq ($(strip $(MAP_SEQ)),)
+    $(error Maps/order.txt lists no maps)
+endif
 
 OBJS = main.o fade.o music.o tileset.o levels/level1.o \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
@@ -110,7 +117,7 @@ MAP_LABEL = sed -n 's/^extern const unsigned char \([A-Za-z0-9_]*\)\[\];.*/\1/p'
 MAP_DIR_LABEL = sed -n 's/^\#define \([A-Za-z0-9_]*\)Width .*/\1/p'
 MAP_4BIT_ERROR = export it again from GBMB with Plane count \"1 plane (8 bits)\" - a 4-bit map only reaches tiles 0-15
 
-Maps/map_list.h: FORCE Maps/order.txt
+Maps/map_list.h: FORCE $(wildcard Maps/order.txt)
 	@for m in $(MAP_NAMES); do \
 	   if [ -z "$$($(MAP_LABEL) Maps/$$m.h 2>/dev/null)" ]; then \
 	     echo "error: Maps/$$m.h is missing or has no 'extern const unsigned char <label>[];' line - export the map from GBMB with its .h file" >&2; \

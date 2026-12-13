@@ -1,9 +1,8 @@
-# The order the battle maps are played in, one per line: a map file in this
+# The battle maps that are played, in order, one per line: a map file in this
 # folder by its name without .c, a map folder by its folder name.  Winning a
 # round goes on to the next map; after the last one it starts over from the
 # first.  Losing goes back to the title, and the next game starts from the
-# first map.  Maps not listed here are played after these, alphabetically.
+# first map.  A map not listed here isn't played (add Desert2 back to play it).
 Map_1
 Grass
-Desert2
 waterfall_tiles

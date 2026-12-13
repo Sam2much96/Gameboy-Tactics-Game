@@ -31,8 +31,8 @@ each tile, and the order the maps are played in.
    | Split data | off |
 
    GBMB writes both `<name>.c` and `<name>.h`. Keep both.
-3. **Add it to `order.txt`** where it should come in the sequence (otherwise
-   it's played after the listed maps).
+3. **Add it to `order.txt`** where it should come in the sequence (a map
+   that isn't listed isn't played).
 4. **Build the game** (`make` or `./build.sh`).
 
 To remove a map, delete its `.c` and `.h` files.
@@ -122,14 +122,15 @@ solid, so a bad export can't send units into the wrong graphics.
 
 ## Map order
 
-The maps are played in the order `order.txt` lists them, one name per line:
-a map file in this folder by its name without `.c` (`Map_1`), a map folder by
+`order.txt` lists the maps that are played, in order, one name per line: a
+map file in this folder by its name without `.c` (`Map_1`), a map folder by
 its folder name (`waterfall_tiles`). Now:
 
 1. `Map_1`: desert
 2. `Grass`: grass
-3. `Desert2`: desert
-4. `waterfall_tiles`: the scrolling waterfall map, last
+3. `waterfall_tiles`: the scrolling waterfall map, last
+
+`Desert2` isn't listed, so it isn't played; add its name to play it again.
 
 - **Starting a game** from the title screen starts on the first map.
 - **Winning a round** shows the end illustration, then starts the next round
@@ -138,10 +139,10 @@ its folder name (`waterfall_tiles`). Now:
 - **Losing a round** shows the end illustration, then returns to the title
   screen; the next game starts from the first map again.
 
-A map that `order.txt` doesn't list is still played, after the listed ones
-(alphabetically). A name in `order.txt` that doesn't match a map stops the
-build. The loop lives in `run_battle()` in `battle/battle.c`, and
-`maps_next()` in `maps.c` picks the next map.
+A name in `order.txt` that doesn't match a map stops the build. Without an
+`order.txt`, every map is played, alphabetically. The loop lives in
+`run_battle()` in `battle/battle.c`, and `maps_next()` in `maps.c` picks the
+next map.
 
 ## Changing the tileset
 
