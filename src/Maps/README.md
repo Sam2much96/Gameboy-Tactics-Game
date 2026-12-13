@@ -134,8 +134,9 @@ its folder name (`waterfall_tiles`). Now:
 
 - **Starting a game** from the title screen starts on the first map.
 - **Winning a round** shows the end illustration, then starts the next round
-  straight away on the next map, with the player's HP and MP restored. After
-  the last map, it starts over from the first.
+  straight away on the next map, with the player's HP and MP restored.
+- **Winning the last map** (the waterfall) shows the end illustration, then
+  returns to the title screen; the next game starts from the first map.
 - **Losing a round** shows the end illustration, then returns to the title
   screen; the next game starts from the first map again.
 

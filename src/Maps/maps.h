@@ -77,7 +77,8 @@ extern const MapAtlas DEFAULT_ATLAS;
         [(sizeof(flags) <= MAP_TILES_MAX) ? 1 : -1];
 
 /* The map after `current` in MAPS[], which is in Maps/order.txt's order:
-   MAP_NONE gives the first map, and the last map wraps round to the first. */
+   MAP_NONE gives the first map (and so does the last, though run_battle()
+   returns to the title after the last map instead). */
 uint8_t maps_next(uint8_t current);
 
 #endif /* MAPS_MAPS_H */

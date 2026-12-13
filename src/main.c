@@ -59,8 +59,8 @@ void main(void)
         fadeout();         /* fade to white before reloading VRAM for the game */
 
         /* Plays round after round, map after map (Maps/order.txt), while the player keeps
-           winning; returns after GAME OVER, once the screen has faded to
-           white — then it's back to the title. */
+           winning; returns after GAME OVER or after winning the last map,
+           once the screen has faded to white — then it's back to the title. */
         run_battle();
 
         DISPLAY_OFF;

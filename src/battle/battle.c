@@ -530,7 +530,7 @@ static void load_scene(void)
 
     // BKG/Window tile data in 0x8800 mode, so the map tileset (BKG tiles
     // 128-255) and the sprites (sprite tiles 0-127) don't share VRAM — see
-    // the layout in UI/ui_text.h.  run_battle() puts 0x8000 mode back.
+    // the layout in UI/ui_text.h.  run_battle() puts the title's mode back.
     LCDC_REG &= ~LCDCF_BG8000;
 
     // Font must be loaded FIRST — font_init resets the VRAM tile counter to 0.
@@ -591,11 +591,12 @@ void run_battle(void) BANKED
 {
     uint8_t keys, pressed, idx;
     uint8_t prev_keys;
+    uint8_t title_lcdc = LCDC_REG;   // the title's tile-data mode, put back at the end
 
     /* One round per map, in Maps/order.txt's order.  Winning goes straight
-       on to the next map (after the last, back to the first); losing returns
-       to main(), which goes back to the title, and a new game starts again
-       from the first map. */
+       on to the next map; winning the last map, or losing any, returns to
+       main(), which goes back to the title, and a new game starts again from
+       the first map. */
     current_map = MAP_NONE;
     do
     {
@@ -643,10 +644,10 @@ void run_battle(void) BANKED
                 else if (cursor_handle_input(keys)) cursor_draw();
             }
         }
-    } while (player_won);
+    } while (player_won && current_map < MAP_COUNT - 1u);
 
-    // Leave the screen as the title expects it: BKG tile data in 0x8000
-    // mode, not scrolled.
-    LCDC_REG |= LCDCF_BG8000;
+    // Leave the screen as the title expects it: its BKG tile-data mode, not
+    // scrolled.
+    LCDC_REG = (LCDC_REG & ~LCDCF_BG8000) | (title_lcdc & LCDCF_BG8000);
     move_bkg(0u, 0u);
 }
