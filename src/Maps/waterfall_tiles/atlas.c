@@ -10,16 +10,16 @@
 /* One entry per 16x16 Waterfall_tiles tile, in GBTD order.  Edit these to
    change which tiles block movement. */
 static const uint8_t Waterfall_flags[] = {
-    TILE_WALKABLE, /*  0  light grass tuft                */
+    TILE_WALKABLE, /*  0  ground under the trunk, roots   */
     TILE_SOLID,    /*  1  waterfall, frame 1 (animated)   */
     TILE_SOLID,    /*  2  waterfall, frame 2              */
-    TILE_WALKABLE, /*  3  grass edge                      */
+    TILE_WALKABLE, /*  3  ground, root on the right       */
     TILE_SOLID,    /*  4  tree roots                      */
     TILE_SOLID,    /*  5  tree roots                      */
     TILE_SOLID,    /*  6  tree roots                      */
     TILE_WALKABLE, /*  7  ground, root tip                */
     TILE_SOLID,    /*  8  tree roots                      */
-    TILE_WALKABLE, /*  9  dark grass tuft                 */
+    TILE_WALKABLE, /*  9  ground, root on the left        */
     TILE_WALKABLE, /* 10  stairs                          */
     TILE_WALKABLE, /* 11  grassy slope                    */
     TILE_WALKABLE, /* 12  rock edge, ground               */
