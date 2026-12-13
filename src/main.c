@@ -58,7 +58,7 @@ void main(void)
         run_titlescreen();
         fadeout();         /* fade to white before reloading VRAM for the game */
 
-        /* Plays round after round on random maps while the player keeps
+        /* Plays round after round, map after map (Maps/order.txt), while the player keeps
            winning; returns after GAME OVER, once the screen has faded to
            white — then it's back to the title. */
         run_battle();

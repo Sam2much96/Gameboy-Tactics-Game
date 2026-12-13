@@ -70,7 +70,7 @@ static Unit      enemies[ENEMY_COUNT];
 static TurnState state;
 static uint8_t   battle_over;
 static uint8_t   player_won;    // set by end_battle(): 1 = GAME WON, 0 = GAME OVER
-static uint8_t   current_map = MAP_NONE;   // index into MAPS[]; random each battle
+static uint8_t   current_map = MAP_NONE;   // index into MAPS[]; the next one each round
 
 static AStarPos move_path[ASTAR_MAX_PATH];
 static AStarPos blockers[ENEMY_COUNT + 1u];
@@ -592,13 +592,14 @@ void run_battle(void) BANKED
     uint8_t keys, pressed, idx;
     uint8_t prev_keys;
 
-    /* One round per map.  Winning goes straight on to another round on a new
-       random map; losing returns to main(), which goes back to the title. */
+    /* One round per map, in Maps/order.txt's order.  Winning goes straight
+       on to the next map (after the last, back to the first); losing returns
+       to main(), which goes back to the title, and a new game starts again
+       from the first map. */
+    current_map = MAP_NONE;
     do
     {
-        /* A new random map for every round (never the same one twice in a
-           row when there's more than one map). */
-        current_map = maps_pick_random(current_map);
+        current_map = maps_next(current_map);
 
         /* Clear all 40 sprites left over from the last round's end screen;
            load_scene() places the ones this round uses. */

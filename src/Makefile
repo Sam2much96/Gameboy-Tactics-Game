@@ -20,8 +20,8 @@ LFLAGS = -Wl-yt1 -Wl-yo4 -Wl-ya0
 
 TARGET = my_game.gb
 
-# Battle maps (see Maps/README.md), all built and added to the random map
-# pool automatically:
+# Battle maps (see Maps/README.md), all built and played in Maps/order.txt's
+# order automatically:
 #  - every .c file directly in Maps exported from GBMB (anything except the
 #    map system's own code below), drawn with the shared battle tileset;
 #  - every folder Maps/<dir>/ with an atlas.c: one GBMB map, its own GBTD
@@ -35,6 +35,18 @@ MAP_OBJS  := $(MAP_SRCS:.c=.o) $(MAP_DIR_SRCS:.c=.o)
 ifeq ($(strip $(MAP_NAMES)$(MAP_DIRS)),)
     $(error No maps found: export at least one map from GBMB into Maps)
 endif
+
+# The order the maps are played in: Maps/order.txt names them one per line
+# (a flat map by its file name, a map folder by its folder name; # starts a
+# comment).  Maps it doesn't list are played after the listed ones, in
+# alphabetical order.
+MAP_KEYS  := $(MAP_NAMES) $(notdir $(MAP_DIRS))
+MAP_ORDER := $(shell sed -e 's/\#.*//' Maps/order.txt 2>/dev/null)
+MAP_UNKNOWN := $(filter-out $(MAP_KEYS),$(MAP_ORDER))
+ifneq ($(strip $(MAP_UNKNOWN)),)
+    $(error Maps/order.txt names maps that don't exist: $(MAP_UNKNOWN))
+endif
+MAP_SEQ   := $(MAP_ORDER) $(filter-out $(MAP_ORDER),$(MAP_KEYS))
 
 OBJS = main.o fade.o music.o tileset.o levels/level1.o \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
@@ -98,7 +110,7 @@ MAP_LABEL = sed -n 's/^extern const unsigned char \([A-Za-z0-9_]*\)\[\];.*/\1/p'
 MAP_DIR_LABEL = sed -n 's/^\#define \([A-Za-z0-9_]*\)Width .*/\1/p'
 MAP_4BIT_ERROR = export it again from GBMB with Plane count \"1 plane (8 bits)\" - a 4-bit map only reaches tiles 0-15
 
-Maps/map_list.h: FORCE
+Maps/map_list.h: FORCE Maps/order.txt
 	@for m in $(MAP_NAMES); do \
 	   if [ -z "$$($(MAP_LABEL) Maps/$$m.h 2>/dev/null)" ]; then \
 	     echo "error: Maps/$$m.h is missing or has no 'extern const unsigned char <label>[];' line - export the map from GBMB with its .h file" >&2; \
@@ -127,11 +139,16 @@ Maps/map_list.h: FORCE
 	     [ -n "$$($(MAP_DIR_LABEL) $$h)" ] && echo "#include \"$${h#Maps/}\""; \
 	   done; done; \
 	   echo "#define MAP_LIST \\"; \
-	   for m in $(MAP_NAMES); do echo "    MAP($$($(MAP_LABEL) Maps/$$m.h)) \\"; done; \
-	   for d in $(MAP_DIRS); do for h in $$d/*.h; do \
-	     l=$$($(MAP_DIR_LABEL) $$h); \
-	     [ -n "$$l" ] && echo "    MAP_IN($$l, $${d#Maps/}) \\"; \
-	   done; done; \
+	   for k in $(MAP_SEQ); do \
+	     if [ -d Maps/$$k ]; then \
+	       for h in Maps/$$k/*.h; do \
+	         l=$$($(MAP_DIR_LABEL) $$h); \
+	         [ -n "$$l" ] && echo "    MAP_IN($$l, $$k) \\"; \
+	       done; \
+	     else \
+	       echo "    MAP($$($(MAP_LABEL) Maps/$$k.h)) \\"; \
+	     fi; \
+	   done; \
 	   echo ""; } > $@.tmp
 	@cmp -s $@.tmp $@ || mv $@.tmp $@
 	@rm -f $@.tmp

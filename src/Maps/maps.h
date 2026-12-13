@@ -9,7 +9,8 @@
    (MapAtlas.flags) says which cells are solid.  A map bigger than the
    10x9-cell screen scrolls (grid/grid.c's camera).
 
-   Maps register themselves: the Makefile writes src/Maps/map_list.h from
+   Maps register themselves, in the order Maps/order.txt gives (the order
+   they're played in): the Makefile writes src/Maps/map_list.h from
      - every map .c file directly in src/Maps, drawn with the shared battle
        tileset (src/tileset.c) and its table in tile_atlas.c;
      - every folder src/Maps/<name>/ that has an atlas.c: the folder holds one
@@ -29,7 +30,7 @@
 /* A tileset fills BKG VRAM tiles 128-255: at most 32 16x16 tiles. */
 #define MAP_TILES_MAX  32u
 
-#define MAP_NONE 0xFFu   /* "no previous map" for maps_pick_random() */
+#define MAP_NONE 0xFFu   /* "no map yet" for maps_next() */
 
 /* Collision flags, one per 16x16 tile; OR them together. */
 #define TILE_WALKABLE 0x00u
@@ -75,11 +76,8 @@ extern const MapAtlas DEFAULT_ATLAS;
     typedef char name##_tileset_must_have_at_most_32_tiles \
         [(sizeof(flags) <= MAP_TILES_MAX) ? 1 : -1];
 
-/* A random index into MAPS[].  With more than one map, it never returns
-   `previous`, so the same map doesn't come up twice in a row; pass
-   MAP_NONE when there is no previous map.  Seeds the random generator on
-   first use from the frame counter and the DIV timer, which depend on
-   exactly when the player pressed START. */
-uint8_t maps_pick_random(uint8_t previous);
+/* The map after `current` in MAPS[], which is in Maps/order.txt's order:
+   MAP_NONE gives the first map, and the last map wraps round to the first. */
+uint8_t maps_next(uint8_t current);
 
 #endif /* MAPS_MAPS_H */
