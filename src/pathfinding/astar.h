@@ -3,15 +3,15 @@
 
 #include <gb/gb.h>
 
-/* Grid dimensions — must match GRID_W / GRID_H in grid/grid.h
-   (10×9 cells of 16 px — the whole screen). */
-#define ASTAR_GRID_W  10
-#define ASTAR_GRID_H  9
+/* The grid's size is set at run time (astar_set_size, from grid_init) up
+   to ASTAR_MAX_CELLS cells, which must be at least Maps/maps.h's
+   MAP_MAX_CELLS. */
+#define ASTAR_MAX_CELLS 320u
 
 /* Maximum path length returned.
-   Longest open-grid route on 10x9 is 17 steps (corner to corner); 32
-   leaves room for detours around units without wasting WRAM. */
-#define ASTAR_MAX_PATH  32
+   The longest open-grid route on a 17x16 map is 31 steps (corner to
+   corner); 64 leaves room for detours around units and terrain. */
+#define ASTAR_MAX_PATH  64
 
 /* One step in the returned path. */
 typedef struct {
@@ -26,6 +26,9 @@ typedef struct {
  */
 typedef uint8_t (*astar_walkable_fn)(uint8_t x, uint8_t y);
 
+/* Size of the grid searched by astar_find (w*h <= ASTAR_MAX_CELLS). */
+void astar_set_size(uint8_t w, uint8_t h);
+
 /*
  * astar_find — run A* from (sx,sy) to (gx,gy).
  *
@@ -34,7 +37,7 @@ typedef uint8_t (*astar_walkable_fn)(uint8_t x, uint8_t y);
  * walkable  : callback that says which tiles can be entered.
  *
  * Returns the number of steps written into out_path (>= 2 on success),
- * or 0 if no path exists.
+ * or 0 if no path exists or it is longer than ASTAR_MAX_PATH.
  */
 uint8_t astar_find(uint8_t sx, uint8_t sy,
                    uint8_t gx, uint8_t gy,

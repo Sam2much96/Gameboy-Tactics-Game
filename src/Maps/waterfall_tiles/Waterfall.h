@@ -9,7 +9,7 @@
    Bank          : 0
    Map size      : 17 x 16
    Tile set      : /Users/apple/Desktop/gamebiy_tileset/tiles/Waterfall_tiles.gbr
-   Plane count   : 0.5 plane (4 bits)
+   Plane count   : 1 plane (8 bits)
    Plane order   : Tiles are continues
    Tile offset   : 0
    Split data    : No

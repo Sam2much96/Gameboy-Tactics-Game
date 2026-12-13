@@ -3,49 +3,69 @@
 
 #include <gb/gb.h>
 #include "../pathfinding/astar.h"
+#include "../Maps/maps.h"
 
-/* ── Grid, cursor & pathfinding ──────────────────────────────────────────────
-   Godot equivalent: tile_map.gd (TacticsGrid).
+/* ── Grid, camera, cursor & pathfinding ──────────────────────────────────────
+   Godot equivalent: tile_map.gd (TacticsGrid) + battle_camera.gd.
 
    Cells are 16×16 px (2×2 BKG tiles) so a 16×16 unit fills exactly one cell
-   and neighbours never overlap — the old 8 px grid put adjacent units on top
-   of each other.  10×9 cells fill the whole 160×144 screen (Godot's grid is
-   10×10, but only 10×9 fits).  The dialogue box (UI/dialogue.c) slides up
-   over the bottom two rows while a message is showing; sprites always
-   draw above the Window, so a unit standing there shows on top of it. */
+   and neighbours never overlap.  The screen shows 10×9 cells; the grid is
+   the current map's size (map_w × map_h, 10×9 up to 32 a side, see
+   Maps/maps.h).  A bigger map scrolls: the camera follows the cursor and
+   whichever unit is acting, the BKG is moved with SCX/SCY, and cells are
+   streamed into the 32×32-tile BKG map as they come into view.  The
+   dialogue box and battle panel live on the Window, which doesn't scroll.
 
-#define GRID_W   10u
-#define GRID_H   9u
-#define CELL_PX  16u
-#define GRID_ORIGIN_X 0u   /* grid starts at BKG tile column 0 */
-#define GRID_ORIGIN_Y 0u   /* grid starts at BKG tile row 0    */
+   Positions are in world pixels (cell * 16 from the map's top-left);
+   grid_oam_x/y turn them into OAM coordinates for the current camera. */
 
-/* Hardware OAM coordinates of a cell's top-left corner. */
-#define CELL_OAM_X(gx) ((uint8_t)((gx) * CELL_PX + 8u))
-#define CELL_OAM_Y(gy) ((uint8_t)((gy) * CELL_PX + 16u))
+#define SCREEN_CELLS_W 10u
+#define SCREEN_CELLS_H 9u
+#define SCREEN_PX_W    160u
+#define SCREEN_PX_H    144u
+#define CELL_PX        16u
 
-// ─────────────────────────────────────────────
-// CELL DATA
-// Godot's Dic[cell]["Type"], now read from the current map: each cell's
-// flags are its 16x16 tile's TILE_FLAGS entry (Maps/tile_atlas.h).
-// ─────────────────────────────────────────────
+/* World pixel position of a cell's top-left corner. */
+#define CELL_PX_X(gx) ((uint16_t)(gx) * CELL_PX)
+#define CELL_PX_Y(gy) ((uint16_t)(gy) * CELL_PX)
 
-typedef struct
-{
-    uint8_t flags; // TILE_SOLID etc. — see Maps/tile_atlas.h
-} Cell;
+/* Current map size in cells (set by grid_init). */
+extern uint8_t map_w, map_h;
 
-extern Cell grid[GRID_W][GRID_H];
+/* Camera: world pixel at the screen's top-left. */
+extern uint16_t cam_x, cam_y;
 
 /* Cursor cell — shared by the d-pad and battle.c's A-button handling. */
 extern uint8_t cursor_x;
 extern uint8_t cursor_y;
 
-/* Load a map (MAP_W x MAP_H 16x16 tile indices into Tileset[], see
-   Maps/maps.h): fill grid[][] from the tile atlas.  grid_draw() then
-   paints it to BKG. */
-void grid_init(const uint8_t *map);
+/* Load a map: its tileset into BKG VRAM, each cell's collision from its
+   atlas, the A* size.  Puts the camera at the top-left; then call
+   camera_snap_to_cell() and grid_draw(). */
+void grid_init(const MapDef *map);
+
+/* Draw every cell the camera can see (the display should be off, or this
+   tears).  Scrolling draws the rest as it comes into view. */
 void grid_draw(void);
+
+/* Once per frame, right after wait_vbl_done(): applies last frame's camera
+   position to SCX/SCY, steps the camera toward its target, streams in the
+   cells that scroll into view and flips animated tiles.  Returns 1 if the
+   camera moved (sprites must be re-placed). */
+uint8_t grid_tick(void);
+
+/* Camera targets.  follow_* scroll the least needed to keep the 16x16 box
+   at that position CAMERA_MARGIN px from the screen edges; snap jumps there
+   at once.  camera_settled() is 1 once the camera has reached its target. */
+void    camera_follow_px(uint16_t wx, uint16_t wy);
+void    camera_follow_cell(uint8_t gx, uint8_t gy);
+void    camera_snap_to_cell(uint8_t gx, uint8_t gy);
+uint8_t camera_settled(void);
+
+/* OAM x/y of a 16x16 object at world pixel (wx, wy); 0 = off screen (hide
+   it).  OAM coordinates wrap, so a half-visible object at the left or top
+   edge still draws its visible half. */
+uint8_t grid_oam_pos(uint16_t wx, uint16_t wy, uint8_t *ox, uint8_t *oy);
 
 /* 1 if no solid terrain is in the cell (units aren't checked here). */
 uint8_t grid_cell_walkable(uint8_t gx, uint8_t gy);
@@ -76,8 +96,8 @@ void cursor_init(void);
 void cursor_draw(void);
 void cursor_hide(void);
 
-/* D-pad cursor movement with INPUT_DELAY key repeat.  Pass this frame's
-   joypad() state; returns 1 if the cursor moved. */
+/* D-pad cursor movement with INPUT_DELAY key repeat; the camera follows
+   it.  Pass this frame's joypad() state; returns 1 if the cursor moved. */
 uint8_t cursor_handle_input(uint8_t keys);
 
 #endif /* GRID_GRID_H */

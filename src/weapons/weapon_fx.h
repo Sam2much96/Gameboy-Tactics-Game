@@ -19,9 +19,12 @@
    advances it, weapon_fx_playing() says whether it's still going. */
 
 void    weapon_fx_init(void);
-void    weapon_fx_play(uint8_t oam_x, uint8_t oam_y, PlayerDir dir);
+/* wx, wy: the attacker's world pixel position (Unit.wx/wy). */
+void    weapon_fx_play(uint16_t wx, uint16_t wy, PlayerDir dir);
 void    weapon_fx_tick(void);
 uint8_t weapon_fx_playing(void);
 void    weapon_fx_hide(void);
+/* Redraw a swing in progress after the camera moved. */
+void    weapon_fx_refresh(void);
 
 #endif /* WEAPON_FX_H */

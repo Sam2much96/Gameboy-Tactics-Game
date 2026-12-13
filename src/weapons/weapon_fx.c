@@ -2,6 +2,7 @@
 
 #include "weapon_fx.h"
 #include "../UI/ui_text.h"   /* WEAPON_TILE_BASE, WEAPON_OAM_BASE */
+#include "../grid/grid.h"    /* grid_oam_pos */
 
 #include "weapons.h"
 #include "weapons.c"         /* Sword[] tile data */
@@ -24,6 +25,7 @@ static const int8_t DIR_DY[4] = { 1,  0, 0, -1 };
 static uint8_t   fx_step;    /* 0 = idle, else 1-based frame being shown */
 static uint8_t   fx_timer;
 static PlayerDir fx_dir;
+static uint16_t  fx_wx, fx_wy;   /* world pixel position */
 
 static void show_frame(uint8_t frame)
 {
@@ -51,21 +53,36 @@ void weapon_fx_hide(void)
     for (i = 0u; i < 4u; i++) move_sprite(WEAPON_OAM_BASE + i, 0u, 0u);
 }
 
-void weapon_fx_play(uint8_t oam_x, uint8_t oam_y, PlayerDir dir)
+/* Draw the swing at its world position for the current camera. */
+static void place(void)
 {
-    uint8_t x = (uint8_t)(oam_x + DIR_DX[dir] * REACH_PX);
-    uint8_t y = (uint8_t)(oam_y + DIR_DY[dir] * REACH_PX);
+    uint8_t x, y;
     uint8_t b = WEAPON_OAM_BASE;
-
-    if (fx_step) return;   /* Godot's _playing guard */
-    fx_dir   = dir;
-    fx_step  = 1u;
-    fx_timer = 0u;
-    show_frame(SWING[dir][0]);
+    if (!grid_oam_pos(fx_wx, fx_wy, &x, &y)) {
+        weapon_fx_hide();
+        return;
+    }
     move_sprite(b + 0u, x,      y);
     move_sprite(b + 1u, x + 8u, y);
     move_sprite(b + 2u, x,      y + 8u);
     move_sprite(b + 3u, x + 8u, y + 8u);
+}
+
+void weapon_fx_play(uint16_t wx, uint16_t wy, PlayerDir dir)
+{
+    if (fx_step) return;   /* Godot's _playing guard */
+    fx_wx    = (uint16_t)(wx + DIR_DX[dir] * REACH_PX);
+    fx_wy    = (uint16_t)(wy + DIR_DY[dir] * REACH_PX);
+    fx_dir   = dir;
+    fx_step  = 1u;
+    fx_timer = 0u;
+    show_frame(SWING[dir][0]);
+    place();
+}
+
+void weapon_fx_refresh(void)
+{
+    if (fx_step) place();
 }
 
 void weapon_fx_tick(void)

@@ -1,7 +1,7 @@
 #pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
 
 #include "unit.h"
-#include "../grid/grid.h"      /* CELL_OAM_X/Y */
+#include "../grid/grid.h"      /* CELL_PX_X/Y, grid_oam_pos */
 #include "../UI/ui_text.h"     /* PLAYER/ENEMY/BOSS_TILE_BASE */
 
 #include "player.c"            /* Player[] tile data */
@@ -77,16 +77,28 @@ void unit_init(Unit *u, Faction faction, const UnitStats *s,
     unit_place(u);
 }
 
-void unit_move_pixels(Unit *u, uint8_t oam_x, uint8_t oam_y)
+static void draw_at(Unit *u)
 {
     // takes a game character as a struct along with positional data and moves everything
     struct GameCharacter *c = &u->spr;
-    c->x = oam_x;
-    c->y = oam_y;
-    move_sprite(c->spriteids[0], oam_x,               oam_y);
-    move_sprite(c->spriteids[1], oam_x + SPRITE_SIZE, oam_y);
-    move_sprite(c->spriteids[2], oam_x,               oam_y + SPRITE_SIZE);
-    move_sprite(c->spriteids[3], oam_x + SPRITE_SIZE, oam_y + SPRITE_SIZE);
+    uint8_t ox, oy;
+    if (!grid_oam_pos(u->wx, u->wy, &ox, &oy)) {
+        unit_hide_sprites(u);
+        return;
+    }
+    c->x = ox;
+    c->y = oy;
+    move_sprite(c->spriteids[0], ox,               oy);
+    move_sprite(c->spriteids[1], ox + SPRITE_SIZE, oy);
+    move_sprite(c->spriteids[2], ox,               oy + SPRITE_SIZE);
+    move_sprite(c->spriteids[3], ox + SPRITE_SIZE, oy + SPRITE_SIZE);
+}
+
+void unit_move_pixels(Unit *u, uint16_t wx, uint16_t wy)
+{
+    u->wx = wx;
+    u->wy = wy;
+    draw_at(u);
 }
 
 void unit_hide_sprites(Unit *u)
@@ -97,7 +109,14 @@ void unit_hide_sprites(Unit *u)
 
 void unit_place(Unit *u)
 {
-    if (u->visible) unit_move_pixels(u, CELL_OAM_X(u->gx), CELL_OAM_Y(u->gy));
+    u->wx = CELL_PX_X(u->gx);
+    u->wy = CELL_PX_Y(u->gy);
+    unit_refresh(u);
+}
+
+void unit_refresh(Unit *u)
+{
+    if (u->visible) draw_at(u);
     else            unit_hide_sprites(u);
 }
 

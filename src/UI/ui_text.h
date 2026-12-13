@@ -1,43 +1,59 @@
 #ifndef UI_TEXT_H
 #define UI_TEXT_H
 
-#include "../Maps/tile_atlas.h"   /* TILESET_VRAM_TILES */
-
 #include <gb/gb.h>
 
 /* ── VRAM layout ────────────────────────────────────────────────────────────
    These live here (not in the GBMB-generated UI.h) so regenerating the map
    files never clobbers them.
 
-   With the current 17-tile 16x16 tileset (TILESET_VRAM_TILES = 68):
-   tiles  0- 36:  font_min glyphs        (font_init + font_load)
-   tiles 37-104:  game Tileset[]         (17 16x16 tiles × 4 sub-tiles)
-   tiles105-112:  UI_Tiles[]             (8 tiles,  UI_TILE_BASE + 0..7)
-   tiles113-128:  Player[]               (16 tiles: 4 frames × 4 sub-tiles)
-   tiles129-131:  Selector[]             ( 3 tiles: cursor, path-highlight, blank)
-   tiles132-139:  PointerSprites[]       ( 8 tiles: 2 frames × 4 sub-tiles)
-   tiles140-155:  Enemy[]                (16 tiles: 4 frames × 4 sub-tiles)
-   tiles156-187:  Weapons[]              (32 tiles: 8 frames × 4 sub-tiles)
-   tile     188:  grid cursor corner     ( 1 tile, flipped ×4 into a 16×16 box)
-   tiles189-190:  extra glyphs '/' ','   ( 2 tiles, font_min has no punctuation)
-   tiles191-206:  Boss_1[]               (16 tiles: 4 frames × 4 sub-tiles)
-   Everything after the tileset moves automatically when it grows; the
-   _Static_assert below stops the build if it no longer fits in 256.
-   ──────────────────────────────────────────────────────────────────────── */
-#define TILE_BASE          37u
-#define UI_TILE_BASE       (TILE_BASE + TILESET_VRAM_TILES) /* dedicated UI border tiles */
-#define PLAYER_TILE_BASE   (UI_TILE_BASE + 8u)        /* 4 frames × 4 sub-tiles     */
-#define SELECTOR_TILE_BASE (PLAYER_TILE_BASE + 16u)   /* cursor(+0), highlight(+1)  */
-#define POINTER_TILE_BASE  (SELECTOR_TILE_BASE + 3u)
-#define ENEMY_TILE_BASE    (POINTER_TILE_BASE + 8u)   /* 4 frames × 4 sub-tiles     */
-#define WEAPON_TILE_BASE   (ENEMY_TILE_BASE + 16u)    /* 8 frames × 4 sub-tiles     */
-#define CURSOR_TILE_BASE   (WEAPON_TILE_BASE + 32u)
-#define GLYPH_TILE_BASE    (CURSOR_TILE_BASE + 1u)    /* '/', ','                   */
-#define BOSS_TILE_BASE     (GLYPH_TILE_BASE + 2u)     /* 4 frames × 4 sub-tiles     */
-#define VRAM_TILES_USED    (BOSS_TILE_BASE + 16u)
+   The battle runs with LCDC's BKG/Window tile data in 0x8800 mode
+   (battle.c's load_scene), which splits the 384 VRAM tiles three ways:
+     BKG/Window tiles   0-127 at 0x9000  (only the background can use them)
+     BKG/Window tiles 128-255 at 0x8800  (shared with sprite tiles 128-255)
+     sprite tiles       0-127 at 0x8000  (only sprites can use them)
+   so the map's tileset gets the whole shared half to itself and the sprites
+   keep their own.
 
-_Static_assert(VRAM_TILES_USED <= 256u,
-    "battle graphics don't fit in VRAM - the tileset has too many tiles");
+   Background (BKG/Window indices):
+   tiles  0- 36:  font_min glyphs        (font_init + font_load)
+   tiles 37- 44:  UI_Tiles[]             (8 tiles,  UI_TILE_BASE + 0..7)
+   tile      45:  path highlight         (Selector[1])
+   tiles 46- 47:  extra glyphs '/' ','   (2 tiles, font_min has no punctuation)
+   tiles128-255:  the map's tileset      (up to 32 16x16 tiles × 4 sub-tiles)
+   Sprites:
+   tiles  0- 15:  Player[]               (16 tiles: 4 frames × 4 sub-tiles)
+   tiles 16- 23:  PointerSprites[]       ( 8 tiles: 2 frames × 4 sub-tiles)
+   tiles 24- 39:  Enemy[]                (16 tiles: 4 frames × 4 sub-tiles)
+   tiles 40- 71:  Weapons[]              (32 tiles: 8 frames × 4 sub-tiles)
+   tile      72:  grid cursor corner     ( 1 tile, flipped ×4 into a 16×16 box)
+   tiles 73- 88:  Boss_1[]               (16 tiles: 4 frames × 4 sub-tiles)
+   The _Static_asserts below stop the build if either side outgrows its
+   128 tiles.
+   ──────────────────────────────────────────────────────────────────────── */
+
+/* Background */
+#define TILE_BASE           128u                      /* map tileset          */
+#define UI_TILE_BASE        37u                       /* UI border tiles      */
+#define PATH_HIGHLIGHT_TILE (UI_TILE_BASE + 8u)       /* Selector[1]          */
+#define GLYPH_TILE_BASE     (PATH_HIGHLIGHT_TILE + 1u) /* '/', ','            */
+#define BKG_TILES_USED      (GLYPH_TILE_BASE + 2u)
+
+/* Sprites */
+#define PLAYER_TILE_BASE   0u                         /* 4 frames × 4 sub-tiles */
+#define POINTER_TILE_BASE  (PLAYER_TILE_BASE + 16u)
+#define ENEMY_TILE_BASE    (POINTER_TILE_BASE + 8u)   /* 4 frames × 4 sub-tiles */
+#define WEAPON_TILE_BASE   (ENEMY_TILE_BASE + 16u)    /* 8 frames × 4 sub-tiles */
+#define CURSOR_TILE_BASE   (WEAPON_TILE_BASE + 32u)
+#define BOSS_TILE_BASE     (CURSOR_TILE_BASE + 1u)    /* 4 frames × 4 sub-tiles */
+#define SPRITE_TILES_USED  (BOSS_TILE_BASE + 16u)
+
+/* SDCC only warns on a failed _Static_assert, so these use arrays whose
+   size goes negative instead. */
+typedef char battle_bkg_tiles_must_fit_below_128
+    [(BKG_TILES_USED <= 128u) ? 1 : -1];
+typedef char battle_sprite_tiles_must_fit_below_128
+    [(SPRITE_TILES_USED <= 128u) ? 1 : -1];
 
 /* OAM slots.
    Slots 0-3 = player (hardwired in player_anim_apply), 4-7 = weapon swing,

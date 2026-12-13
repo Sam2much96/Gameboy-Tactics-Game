@@ -24,6 +24,7 @@ typedef enum {
 
 typedef struct {
     struct GameCharacter spr;   /* OAM slots + current OAM x/y           */
+    uint16_t  wx, wy;           /* world pixel position (grid/grid.h)     */
     Faction   faction;
     uint8_t   gx, gy;           /* grid cell                              */
     uint8_t   hp, max_hp;
@@ -48,11 +49,16 @@ void unit_load_tiles(void);
 void unit_init(Unit *u, Faction faction, const UnitStats *s,
                uint8_t tile_base, uint8_t oam_base, uint8_t gx, uint8_t gy);
 
-/* Put the sprite at a raw OAM position (used mid-step while walking). */
-void unit_move_pixels(Unit *u, uint8_t oam_x, uint8_t oam_y);
+/* Put the unit at a world pixel position (used mid-step while walking);
+   it's drawn there relative to the camera, or hidden while off screen. */
+void unit_move_pixels(Unit *u, uint16_t wx, uint16_t wy);
 
 /* Snap the sprite to its grid cell, or hide it if !visible. */
 void unit_place(Unit *u);
+
+/* Redraw at its current world position (after the camera moved), or hide
+   it if !visible. */
+void unit_refresh(Unit *u);
 
 /* Move the sprite off-screen without changing u->visible (menu open). */
 void unit_hide_sprites(Unit *u);

@@ -5,7 +5,6 @@
 #include "battle.h"
 #include "../music.h"
 #include "../fade.h"
-#include "../tileset.h"
 #include "../grid/grid.h"
 #include "../UI/ui_text.h"
 #include "../UI/battle_menu.h"
@@ -32,10 +31,9 @@ typedef enum { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER } TurnState;
 #define PLAYER_MOVE_RANGE 4u
 #define ENEMY_MOVE_RANGE  4u
 
-/* Top-left corner of the map (Godot's PLAYER_START is (2,2)).  If the map
-   has something solid there, the player starts on the nearest open cell. */
-#define PLAYER_START_X 0u
-#define PLAYER_START_Y 0u
+/* Start cells come from the map's atlas (MapAtlas.player_start /
+   enemy_start, Maps/maps.h).  If the map has something solid there, the
+   unit starts on the nearest open cell. */
 
 /* Timings in VBLs (~60 per second) */
 #define MOVE_DELAY          12u  // frames per cell stepped (~5 cells/sec)
@@ -44,23 +42,22 @@ typedef enum { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER } TurnState;
 #define DEFEAT_FLASH_COUNT  5u
 #define DEFEAT_FLASH_TIME   5u   // VBLs per on/off half-flash (0.08 s)
 
-/* One row per enemy: starting cell, stats, sprite art.  Mirrors
-   main.tscn's Enemy and Enemy2, which both sit on (7,7); the second gets
-   un-stacked by find_free_cell() just as Godot does for a freshly
+/* One row per enemy: stats, sprite art.  Mirrors main.tscn's Enemy and
+   Enemy2, which both sit on one cell (the map's enemy_start); the second
+   gets un-stacked by find_free_cell() just as Godot does for a freshly
    duplicated node.  On the GB, that second slot is the boss_1 character
    (same stats as the regular enemy, different art).
    Add a row to add an enemy (4 OAM slots each from ENEMY_OAM_BASE; the GB
    shows at most 10 sprites per scanline, i.e. 5 units side by side,
    cursor and sword included). */
 typedef struct {
-    AStarPos         cell;
     const UnitStats *stats;
     uint8_t          tile_base;
 } EnemySpawn;
 
 static const EnemySpawn ENEMY_SPAWNS[] = {
-    { { 7u, 7u }, &ENEMY_STATS, ENEMY_TILE_BASE },
-    { { 7u, 7u }, &ENEMY_STATS, BOSS_TILE_BASE  },
+    { &ENEMY_STATS, ENEMY_TILE_BASE },
+    { &ENEMY_STATS, BOSS_TILE_BASE  },
 };
 #define ENEMY_COUNT ((uint8_t)(sizeof(ENEMY_SPAWNS) / sizeof(ENEMY_SPAWNS[0])))
 
@@ -97,6 +94,17 @@ static void world_show(void)
     cursor_draw();
 }
 
+/* Re-place everything on the grid after the camera moved (units may be
+   mid-step, so they keep their pixel positions). */
+static void world_refresh(void)
+{
+    uint8_t i;
+    unit_refresh(&player);
+    for (i = 0u; i < ENEMY_COUNT; i++) unit_refresh(&enemies[i]);
+    cursor_draw();
+    weapon_fx_refresh();
+}
+
 static void world_hide(void)
 {
     uint8_t i;
@@ -109,6 +117,8 @@ static void world_hide(void)
 static void battle_frame(void)
 {
     wait_vbl_done();
+    // Scroll the map; the panel hides the world, so leave it hidden then.
+    if (grid_tick() && !menu_is_open()) world_refresh();
     // Restore player, enemies and cursor once the panel is gone.
     if (menu_tick() == MENU_EVT_CLOSED) world_show();
     dialogue_tick();
@@ -121,6 +131,13 @@ static void battle_frame(void)
 static void wait_frames(uint8_t n)
 {
     while (n--) battle_frame();
+}
+
+/* Scroll to a cell (if it's near the screen edge) and wait until there. */
+static void camera_show_cell(uint8_t gx, uint8_t gy)
+{
+    camera_follow_cell(gx, gy);
+    while (!camera_settled()) battle_frame();
 }
 
 /* The panel covers the whole screen and sprites draw over the Window, so
@@ -235,7 +252,8 @@ static AStarPos find_free_cell(AStarPos near, const AStarPos *occ, uint8_t n)
     int8_t r, dx, dy, x, y, adx, ady;
     AStarPos c;
     if (cell_free((int8_t)near.x, (int8_t)near.y, occ, n)) return near;
-    for (r = 1; r < (int8_t)(GRID_W * 2u); r++) {
+    int8_t rmax = (int8_t)((map_w > map_h ? map_w : map_h) * 2u);
+    for (r = 1; r < rmax; r++) {
         for (dx = -r; dx <= r; dx++) {
             for (dy = -r; dy <= r; dy++) {
                 adx = dx < 0 ? -dx : dx;
@@ -265,23 +283,27 @@ static void walk_path(Unit *u, const AStarPos *path, uint8_t len)
 {
     uint8_t s, t;
     int16_t x0, y0, dx, dy;
+    uint16_t wx, wy;
 
+    camera_show_cell(u->gx, u->gy);
     unit_set_anim(u, ANIM_WALK);
     for (s = 1u; s < len; s++) {
         unit_set_facing(u, unit_dir_from_step(path[s - 1u].x, path[s - 1u].y,
                                               path[s].x, path[s].y));
-        x0 = CELL_OAM_X(path[s - 1u].x);
-        y0 = CELL_OAM_Y(path[s - 1u].y);
-        dx = (int16_t)CELL_OAM_X(path[s].x) - x0;
-        dy = (int16_t)CELL_OAM_Y(path[s].y) - y0;
+        x0 = (int16_t)CELL_PX_X(path[s - 1u].x);
+        y0 = (int16_t)CELL_PX_Y(path[s - 1u].y);
+        dx = (int16_t)CELL_PX_X(path[s].x) - x0;
+        dy = (int16_t)CELL_PX_Y(path[s].y) - y0;
         u->gx = path[s].x;
         u->gy = path[s].y;
         for (t = 1u; t <= MOVE_DELAY; t++) {
             // Signed divide: MOVE_DELAY is unsigned, and a negative dx/dy
             // (moving left/up) would otherwise be converted to a huge
             // unsigned value and throw the sprite off-screen.
-            unit_move_pixels(u, (uint8_t)(x0 + dx * (int16_t)t / (int16_t)MOVE_DELAY),
-                                (uint8_t)(y0 + dy * (int16_t)t / (int16_t)MOVE_DELAY));
+            wx = (uint16_t)(x0 + dx * (int16_t)t / (int16_t)MOVE_DELAY);
+            wy = (uint16_t)(y0 + dy * (int16_t)t / (int16_t)MOVE_DELAY);
+            unit_move_pixels(u, wx, wy);
+            camera_follow_px(wx, wy);   // the camera keeps the walker in view
             battle_frame();
         }
         // Clear the cell the unit just stepped off.
@@ -386,7 +408,7 @@ static void try_player_attack(uint8_t is_magic)
     unit_face_towards(&player, target->gx, target->gy);
     // weapons is a sword — only the physical ATTACK gets the swing effect;
     // MAGIC has no matching art yet.
-    if (!is_magic) weapon_fx_play(player.spr.x, player.spr.y, player.facing);
+    if (!is_magic) weapon_fx_play(player.wx, player.wy, player.facing);
     damage = is_magic ? MAGIC_DAMAGE : melee_damage(&player, target);
     if (is_magic) player.mp -= MAGIC_COST;
     unit_take_damage(target, damage);
@@ -450,6 +472,8 @@ static void start_enemy_turn(void)
         if (!unit_is_alive(e)) continue;
         if (!unit_is_alive(&player)) break;
 
+        // Bring the acting enemy into view first.
+        camera_show_cell(e->gx, e->gy);
         if (grid_distance(e->gx, e->gy, player.gx, player.gy) > 1u) {
             adjacent_cell_near(player.gx, player.gy, e->gx, e->gy, &tx, &ty);
             n = living_enemy_cells(e, blockers);
@@ -462,7 +486,7 @@ static void start_enemy_turn(void)
         }
         if (grid_distance(e->gx, e->gy, player.gx, player.gy) <= 1u) {
             unit_face_towards(e, player.gx, player.gy);
-            weapon_fx_play(e->spr.x, e->spr.y, e->facing);
+            weapon_fx_play(e->wx, e->wy, e->facing);
             unit_take_damage(&player, melee_damage(e, &player));
             // Wait it out so each enemy's hit is seen (and the next
             // enemy's swing isn't swallowed by the one-at-a-time guard).
@@ -474,6 +498,8 @@ static void start_enemy_turn(void)
         end_battle("GAME OVER", &player);
         return;
     }
+    // Back to the player: scroll to the cursor (where the player last moved).
+    camera_follow_cell(cursor_x, cursor_y);
     state = PLAYER_TURN;
 }
 
@@ -500,6 +526,12 @@ static void load_scene(void)
     uint8_t  i, n;
     AStarPos occupied[ENEMY_COUNT + 1u];
     AStarPos c;
+    const MapDef *map = &MAPS[current_map];
+
+    // BKG/Window tile data in 0x8800 mode, so the map tileset (BKG tiles
+    // 128-255) and the sprites (sprite tiles 0-127) don't share VRAM — see
+    // the layout in UI/ui_text.h.  run_battle() puts 0x8000 mode back.
+    LCDC_REG &= ~LCDCF_BG8000;
 
     // Font must be loaded FIRST — font_init resets the VRAM tile counter to 0.
     // font_min occupies VRAM tiles 0-36 (37 tiles: blank + digits + A-Z).
@@ -507,33 +539,23 @@ static void load_scene(void)
     font_load(font_min);
     ui_load_glyphs();
 
-    // Game map tileset: 16x16 tiles, 4 sub-tiles each, at TILE_BASE.
-    set_bkg_data(TILE_BASE, TILESET_VRAM_TILES, Tileset);
     // Dedicated UI border tiles: 8 tiles at UI_TILE_BASE.
     set_bkg_data(UI_TILE_BASE, 8, UI_Tiles);
 
     unit_load_tiles();
     weapon_fx_init();
 
-    // Clear the full 20×18 BKG tilemap so stale VRAM from the title screen
-    // can't bleed through anywhere the grid doesn't draw.
-    {
-        uint8_t t = TILE_BASE;   // any tile; grid_draw() covers the screen
-        for (uint8_t y = 0; y < 18; y++)
-            for (uint8_t x = 0; x < 20; x++)
-                set_bkg_tiles(x, y, 1, 1, &t);
-    }
-    grid_init(MAPS[current_map]); // cell collision from the map + tile atlas
-    grid_draw();
-    scroll_bkg(0, 0);
+    // The map's tileset at TILE_BASE and each cell's collision from its
+    // atlas; drawn below, once the camera knows where the player is.
+    grid_init(map);
 
     menu_init();
     dialogue_init();
 
     // Units: the player first, then each enemy — un-stacking any enemy
     // whose spawn cell is off-grid or already taken.
-    c.x = PLAYER_START_X;
-    c.y = PLAYER_START_Y;
+    c.x = map->atlas->player_start.x;
+    c.y = map->atlas->player_start.y;
     c = find_free_cell(c, occupied, 0u);
     unit_init(&player, FACTION_PLAYER, &PLAYER_STATS, PLAYER_TILE_BASE, 0u,
               c.x, c.y);
@@ -541,17 +563,23 @@ static void load_scene(void)
     occupied[0].y = player.gy;
     n = 1u;
     for (i = 0u; i < ENEMY_COUNT; i++) {
-        c = find_free_cell(ENEMY_SPAWNS[i].cell, occupied, n);
+        c.x = map->atlas->enemy_start.x;
+        c.y = map->atlas->enemy_start.y;
+        c = find_free_cell(c, occupied, n);
         unit_init(&enemies[i], FACTION_ENEMY, ENEMY_SPAWNS[i].stats,
                   ENEMY_SPAWNS[i].tile_base,
                   ENEMY_OAM_BASE + i * 4u, c.x, c.y);
         occupied[n++] = c;
     }
 
-    cursor_x = 0u;
-    cursor_y = 0u;
+    // Camera on the player, then draw what it sees.
+    camera_snap_to_cell(player.gx, player.gy);
+    grid_draw();
+
+    cursor_x = player.gx;
+    cursor_y = player.gy;
     cursor_init();
-    cursor_draw();
+    world_refresh();
     menu_set_stats(&player);
 
     SHOW_BKG;
@@ -615,4 +643,9 @@ void run_battle(void) BANKED
             }
         }
     } while (player_won);
+
+    // Leave the screen as the title expects it: BKG tile data in 0x8000
+    // mode, not scrolled.
+    LCDC_REG |= LCDCF_BG8000;
+    move_bkg(0u, 0u);
 }

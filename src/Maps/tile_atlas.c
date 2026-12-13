@@ -1,6 +1,9 @@
 #pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
 
 #include "tile_atlas.h"
+#include "../tileset.h"   /* Tileset[] */
+
+MAP_ATLAS_CHECK(default, TILE_FLAGS)
 
 /* One entry per 16x16 Tileset[] tile, in GBTD order.  Edit these to change
    which tiles block movement. */
@@ -24,7 +27,12 @@ const uint8_t TILE_FLAGS[TILESET_TILE_COUNT] = {
     TILE_SOLID,    /* 16  hand pointer (not terrain)     */
 };
 
-uint8_t tile_flags(uint8_t tile)
-{
-    return (tile < TILESET_TILE_COUNT) ? TILE_FLAGS[tile] : TILE_SOLID;
-}
+/* The shared battle tileset, used by every map directly in src/Maps.
+   Godot's PLAYER_START is (2,2); the GB keeps the player in the top-left
+   corner and both enemies on (7,7), un-stacked by battle.c. */
+const MapAtlas DEFAULT_ATLAS = {
+    Tileset, TILESET_TILE_COUNT, TILE_FLAGS,
+    0, 0u,                 /* no animated tiles */
+    { 0u, 0u },            /* player start */
+    { 7u, 7u },            /* enemy start  */
+};

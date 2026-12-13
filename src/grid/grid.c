@@ -1,32 +1,54 @@
 #pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
 
 #include "grid.h"
-#include "../UI/ui_text.h"   /* TILE_BASE, SELECTOR_TILE_BASE, CURSOR_* */
-#include "../Maps/maps.h"
-#include "../Maps/tile_atlas.h"
+#include "../UI/ui_text.h"   /* TILE_BASE, PATH_HIGHLIGHT_TILE, CURSOR_* */
 
-_Static_assert(GRID_W == ASTAR_GRID_W && GRID_H == ASTAR_GRID_H,
-    "grid.h and astar.h disagree on the grid size");
+typedef char astar_must_hold_the_largest_map
+    [(ASTAR_MAX_CELLS >= MAP_MAX_CELLS) ? 1 : -1];
 
 #define INPUT_DELAY 10
 
-_Static_assert(MAP_W == GRID_W && MAP_H == GRID_H,
-    "a map must have one tile per grid cell");
+/* Camera: how close (px) the followed box may get to a screen edge, and
+   how fast it scrolls (px per frame; the fast speed when far behind). */
+#define CAMERA_MARGIN     32u
+#define CAMERA_SPEED       2u
+#define CAMERA_FAST_SPEED  4u
+#define CAMERA_FAST_DIST  32u
 
-// Tile indices are absolute VRAM positions (see ui_text.h's VRAM layout).
-/* Selector[1] = path-highlight BKG tile */
-#define PATH_HIGHLIGHT_TILE ((uint8_t)(SELECTOR_TILE_BASE + 1u))
+/* The BKG map is 32×32 tiles = 16×16 cells; map cell (x, y) is drawn in
+   ring slot (x & 15, y & 15). */
+#define RING_CELLS 16u
+#define RING_MASK  15u
+#define NO_CELL    0xFFu
 
 // ─────────────────────────────────────────────
 // THE GRID — equivalent to Godot's Dic{}
+// Godot's Dic[cell]["Type"], now read from the current map: each cell's
+// flags are its 16x16 tile's entry in the map's atlas (Maps/maps.h).
 // ─────────────────────────────────────────────
 
-Cell grid[GRID_W][GRID_H];
+static uint8_t cell_flags[MAP_MAX_CELLS];   /* TILE_SOLID etc., y*map_w+x */
 
-uint8_t cursor_x = 0; // current cursor column (0 to GRID_W-1)
-uint8_t cursor_y = 0; // current cursor row    (0 to GRID_H-1)
+uint8_t  map_w, map_h;
+uint16_t cam_x, cam_y;
+static uint16_t cam_tx, cam_ty;             /* where the camera is heading */
+static uint16_t cam_max_x, cam_max_y;
+
+uint8_t cursor_x = 0; // current cursor column (0 to map_w-1)
+uint8_t cursor_y = 0; // current cursor row    (0 to map_h-1)
 
 static uint8_t input_timer = 0;
+
+/* Which map column / row each ring slot holds (NO_CELL = nothing yet).
+   Invariant: whenever both are set, BKG slot (sx, sy) shows cell
+   (col_in_slot[sx], row_in_slot[sy]). */
+static uint8_t col_in_slot[RING_CELLS];
+static uint8_t row_in_slot[RING_CELLS];
+
+/* Animated tiles: frame counter and the frame each one shows. */
+static uint8_t anim_timer[4];
+static uint8_t anim_frame[4];
+#define MAX_ANIMS 4u
 
 /* Corner of the cursor box: top row + left column, color 1.  OBP1 maps it
    to white; flipping it into the other three corners closes the box. */
@@ -35,53 +57,86 @@ static const unsigned char cursor_corner[16] = {
     0x80,0x00, 0x80,0x00, 0x80,0x00, 0x80,0x00,
 };
 
-static const uint8_t *cur_map;   // MAP_W x MAP_H 16x16 tile indices
+static const MapDef   *cur_map;
+static const MapAtlas *cur_atlas;
 
-/* 16x16 Tileset[] tile in one cell. */
+/* 16x16 tileset tile in one cell. */
 static uint8_t map_tile(uint8_t gx, uint8_t gy)
 {
-    return cur_map[gy * MAP_W + gx];
+    return cur_map->data[(uint16_t)gy * map_w + gx];
 }
 
 // ─────────────────────────────────────────────
 // grid_init()
 // Equivalent to Godot's _ready() loop that filled Dic[cell], but the cell
-// data now comes from the map and the tile atlas instead of "Grass".
+// data now comes from the map and its atlas instead of "Grass".
 // ─────────────────────────────────────────────
 
-void grid_init(const uint8_t *map)
+void grid_init(const MapDef *map)
 {
+    uint8_t  x, y, t, count;
+    uint16_t i;
+
     /* Selector[1] = path-highlight — must be loaded via set_bkg_data so the
        BKG layer reads it from the correct tile bank. */
     set_bkg_data(PATH_HIGHLIGHT_TILE, 1, Selector + 16u);
 
-    cur_map = map;
-    for (uint8_t y = 0; y < GRID_H; y++)
-    {
-        for (uint8_t x = 0; x < GRID_W; x++)
-        {
-            grid[x][y].flags = tile_flags(map_tile(x, y));
+    cur_map   = map;
+    cur_atlas = map->atlas;
+    map_w     = map->w;
+    map_h     = map->h;
+    astar_set_size(map_w, map_h);
+
+    count = cur_atlas->tile_count;
+    if (count > MAP_TILES_MAX) count = MAP_TILES_MAX;
+    set_bkg_data(TILE_BASE, (uint8_t)(count * 4u), cur_atlas->tiles);
+
+    i = 0u;
+    for (y = 0u; y < map_h; y++)
+        for (x = 0u; x < map_w; x++) {
+            t = map_tile(x, y);
+            /* Tiles past the end of the table count as solid so a bad map
+               can't send units into garbage. */
+            cell_flags[i++] = (t < count) ? cur_atlas->flags[t] : TILE_SOLID;
         }
-    }
+
+    for (i = 0u; i < MAX_ANIMS; i++) { anim_timer[i] = 0u; anim_frame[i] = 0u; }
+
+    cam_max_x = CELL_PX_X(map_w) - SCREEN_PX_W;
+    cam_max_y = CELL_PX_Y(map_h) - SCREEN_PX_H;
+    cam_x = cam_y = cam_tx = cam_ty = 0u;
 }
 
 uint8_t grid_cell_walkable(uint8_t gx, uint8_t gy)
 {
-    return !(grid[gx][gy].flags & TILE_SOLID);
+    return !(cell_flags[(uint16_t)gy * map_w + gx] & TILE_SOLID);
 }
 
-// Fill one 16×16 cell (2×2 BKG tiles) with a single tile index.
-static void fill_cell(uint8_t gx, uint8_t gy, uint8_t t)
+uint8_t grid_in_bounds(int8_t x, int8_t y)
 {
-    uint8_t tiles[4];
-    tiles[0] = tiles[1] = tiles[2] = tiles[3] = t;
-    set_bkg_tiles(GRID_ORIGIN_X + gx * 2u, GRID_ORIGIN_Y + gy * 2u, 2u, 2u, tiles);
+    return x >= 0 && y >= 0 && (uint8_t)x < map_w && (uint8_t)y < map_h;
 }
 
-// Redraw one cell from its 16x16 map tile.  Tileset[] sits at VRAM
-// TILE_BASE with each 16x16 tile stored as 4 sub-tiles in GBTD's order:
-// top-left, bottom-left, top-right, bottom-right.
-void grid_restore_cell(uint8_t gx, uint8_t gy)
+// ─────────────────────────────────────────────
+// Drawing cells into the BKG ring
+// ─────────────────────────────────────────────
+
+/* 1 if the cell is the one its ring slot currently holds. */
+static uint8_t cell_in_ring(uint8_t gx, uint8_t gy)
+{
+    return col_in_slot[gx & RING_MASK] == gx && row_in_slot[gy & RING_MASK] == gy;
+}
+
+static void put_cell(uint8_t gx, uint8_t gy, const uint8_t *tiles)
+{
+    set_bkg_tiles((uint8_t)((gx & RING_MASK) * 2u),
+                  (uint8_t)((gy & RING_MASK) * 2u), 2u, 2u, tiles);
+}
+
+/* One cell from its 16x16 map tile.  The tileset sits at VRAM TILE_BASE
+   with each 16x16 tile stored as 4 sub-tiles in GBTD's order: top-left,
+   bottom-left, top-right, bottom-right. */
+static void draw_cell(uint8_t gx, uint8_t gy)
 {
     uint8_t tiles[4];
     uint8_t base = TILE_BASE + map_tile(gx, gy) * 4u;
@@ -89,29 +144,154 @@ void grid_restore_cell(uint8_t gx, uint8_t gy)
     tiles[1] = base + 2u;   /* top-right    */
     tiles[2] = base + 1u;   /* bottom-left  */
     tiles[3] = base + 3u;   /* bottom-right */
-    set_bkg_tiles(GRID_ORIGIN_X + gx * 2u, GRID_ORIGIN_Y + gy * 2u, 2u, 2u, tiles);
+    put_cell(gx, gy, tiles);
+}
+
+void grid_restore_cell(uint8_t gx, uint8_t gy)
+{
+    if (cell_in_ring(gx, gy)) draw_cell(gx, gy);
 }
 
 void grid_highlight_cell(uint8_t gx, uint8_t gy)
 {
-    fill_cell(gx, gy, PATH_HIGHLIGHT_TILE);
+    uint8_t tiles[4];
+    if (!cell_in_ring(gx, gy)) return;
+    tiles[0] = tiles[1] = tiles[2] = tiles[3] = PATH_HIGHLIGHT_TILE;
+    put_cell(gx, gy, tiles);
+}
+
+/* Make the ring hold every cell the camera can see, redrawing only the
+   columns and rows whose slots change. */
+static void stream_cells(void)
+{
+    uint8_t c0 = (uint8_t)(cam_x >> 4), r0 = (uint8_t)(cam_y >> 4);
+    uint8_t c1 = (uint8_t)((cam_x + SCREEN_PX_W - 1u) >> 4);
+    uint8_t r1 = (uint8_t)((cam_y + SCREEN_PX_H - 1u) >> 4);
+    uint8_t x, y, s;
+
+    if (c1 >= map_w) c1 = map_w - 1u;
+    if (r1 >= map_h) r1 = map_h - 1u;
+
+    for (y = r0; y <= r1; y++) {
+        if (row_in_slot[y & RING_MASK] == y) continue;
+        row_in_slot[y & RING_MASK] = y;
+        for (s = 0u; s < RING_CELLS; s++)
+            if (col_in_slot[s] != NO_CELL) draw_cell(col_in_slot[s], y);
+    }
+    for (x = c0; x <= c1; x++) {
+        if (col_in_slot[x & RING_MASK] == x) continue;
+        col_in_slot[x & RING_MASK] = x;
+        for (s = 0u; s < RING_CELLS; s++)
+            if (row_in_slot[s] != NO_CELL) draw_cell(x, row_in_slot[s]);
+    }
 }
 
 // ─────────────────────────────────────────────
 // grid_draw()
-// Draws the BKG layer directly from grid[][] data.
+// Draws the BKG layer directly from the map, for the current camera.
 // ─────────────────────────────────────────────
 
 void grid_draw(void)
 {
-    for (uint8_t y = 0; y < GRID_H; y++)
-        for (uint8_t x = 0; x < GRID_W; x++)
-            grid_restore_cell(x, y);
+    uint8_t s;
+    for (s = 0u; s < RING_CELLS; s++) col_in_slot[s] = row_in_slot[s] = NO_CELL;
+    stream_cells();
+    move_bkg((uint8_t)cam_x, (uint8_t)cam_y);
 }
 
-uint8_t grid_in_bounds(int8_t x, int8_t y)
+// ─────────────────────────────────────────────
+// Camera
+// ─────────────────────────────────────────────
+
+/* Smallest camera move (on one axis) that keeps [p, p+16) at least
+   CAMERA_MARGIN px inside a screen of `screen` px, clamped to the map. */
+static uint16_t follow_axis(uint16_t cam, uint16_t p, uint8_t screen, uint16_t max)
 {
-    return x >= 0 && y >= 0 && x < (int8_t)GRID_W && y < (int8_t)GRID_H;
+    uint16_t lo = (p + CELL_PX + CAMERA_MARGIN > screen)
+                      ? (uint16_t)(p + CELL_PX + CAMERA_MARGIN - screen) : 0u;
+    uint16_t hi = (p > CAMERA_MARGIN) ? (uint16_t)(p - CAMERA_MARGIN) : 0u;
+    if (cam < lo) cam = lo;
+    if (cam > hi) cam = hi;
+    if (cam > max) cam = max;
+    return cam;
+}
+
+void camera_follow_px(uint16_t wx, uint16_t wy)
+{
+    cam_tx = follow_axis(cam_tx, wx, SCREEN_PX_W, cam_max_x);
+    cam_ty = follow_axis(cam_ty, wy, SCREEN_PX_H, cam_max_y);
+}
+
+void camera_follow_cell(uint8_t gx, uint8_t gy)
+{
+    camera_follow_px(CELL_PX_X(gx), CELL_PX_Y(gy));
+}
+
+/* Centre the cell on screen (as far as the map edges allow), no scrolling. */
+void camera_snap_to_cell(uint8_t gx, uint8_t gy)
+{
+    uint16_t px = CELL_PX_X(gx), py = CELL_PX_Y(gy);
+    cam_tx = (px > (SCREEN_PX_W - CELL_PX) / 2u) ? px - (SCREEN_PX_W - CELL_PX) / 2u : 0u;
+    cam_ty = (py > (SCREEN_PX_H - CELL_PX) / 2u) ? py - (SCREEN_PX_H - CELL_PX) / 2u : 0u;
+    if (cam_tx > cam_max_x) cam_tx = cam_max_x;
+    if (cam_ty > cam_max_y) cam_ty = cam_max_y;
+    cam_x = cam_tx;
+    cam_y = cam_ty;
+}
+
+uint8_t camera_settled(void)
+{
+    return cam_x == cam_tx && cam_y == cam_ty;
+}
+
+static uint16_t step_toward(uint16_t v, uint16_t target)
+{
+    uint16_t d = (v < target) ? target - v : v - target;
+    uint8_t  sp = (d > CAMERA_FAST_DIST) ? CAMERA_FAST_SPEED : CAMERA_SPEED;
+    if (d <= sp) return target;
+    return (v < target) ? v + sp : v - sp;
+}
+
+uint8_t grid_oam_pos(uint16_t wx, uint16_t wy, uint8_t *ox, uint8_t *oy)
+{
+    /* On screen if any of the 16x16 box is: wx in (cam_x-16, cam_x+160). */
+    if (wx + CELL_PX <= cam_x || wx >= cam_x + SCREEN_PX_W ||
+        wy + CELL_PX <= cam_y || wy >= cam_y + SCREEN_PX_H) return 0u;
+    *ox = (uint8_t)(wx - cam_x + 8u);
+    *oy = (uint8_t)(wy - cam_y + 16u);
+    return 1u;
+}
+
+/* Animated tiles: copy the frame's art over the painted tile's VRAM. */
+static void tick_anims(void)
+{
+    uint8_t i, n = cur_atlas->anim_count;
+    const TileAnim *a;
+    if (n > MAX_ANIMS) n = MAX_ANIMS;
+    for (i = 0u; i < n; i++) {
+        a = &cur_atlas->anims[i];
+        if (++anim_timer[i] < a->period) continue;
+        anim_timer[i] = 0u;
+        anim_frame[i] ^= 1u;
+        set_bkg_data((uint8_t)(TILE_BASE + a->tile * 4u), 4u,
+                     cur_atlas->tiles +
+                     (uint16_t)(anim_frame[i] ? a->frame_b : a->frame_a) * 64u);
+    }
+}
+
+uint8_t grid_tick(void)
+{
+    uint8_t moved = 0u;
+    /* Scroll registers first, while still in VBlank. */
+    move_bkg((uint8_t)cam_x, (uint8_t)cam_y);
+    tick_anims();
+    if (!camera_settled()) {
+        cam_x = step_toward(cam_x, cam_tx);
+        cam_y = step_toward(cam_y, cam_ty);
+        stream_cells();   /* ready before next frame's move_bkg shows it */
+        moved = 1u;
+    }
+    return moved;
 }
 
 uint8_t grid_distance(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by)
@@ -135,7 +315,7 @@ void grid_clear_path(const AStarPos *path, uint8_t len)
 
 // ── A* walkability callback ───────────────────────────────────────────────
 // Returns 1 if the tile at (x,y) can be entered: no solid terrain (from the
-// tile atlas) and no unit standing there.
+// map's atlas) and no unit standing there.
 static const AStarPos *path_blockers;
 static uint8_t         path_blocker_count;
 
@@ -184,9 +364,12 @@ void cursor_init(void)
 
 void cursor_draw(void)
 {
-    uint8_t x = CELL_OAM_X(cursor_x);
-    uint8_t y = CELL_OAM_Y(cursor_y);
+    uint8_t x, y;
     uint8_t b = CURSOR_OAM_BASE;
+    if (!grid_oam_pos(CELL_PX_X(cursor_x), CELL_PX_Y(cursor_y), &x, &y)) {
+        cursor_hide();
+        return;
+    }
     move_sprite(b + 0u, x,      y);
     move_sprite(b + 1u, x + 8u, y);
     move_sprite(b + 2u, x,      y + 8u);
@@ -211,7 +394,7 @@ uint8_t cursor_handle_input(uint8_t keys)
 
     if (input_timer == 0)
     {
-        if ((keys & J_RIGHT) && cursor_x < GRID_W - 1)
+        if ((keys & J_RIGHT) && cursor_x < map_w - 1u)
         {
             cursor_x++;
             moved = 1;
@@ -221,7 +404,7 @@ uint8_t cursor_handle_input(uint8_t keys)
             cursor_x--;
             moved = 1;
         }
-        else if ((keys & J_DOWN) && cursor_y < GRID_H - 1)
+        else if ((keys & J_DOWN) && cursor_y < map_h - 1u)
         {
             cursor_y++;
             moved = 1;
@@ -233,7 +416,10 @@ uint8_t cursor_handle_input(uint8_t keys)
         }
 
         if (moved)
+        {
             input_timer = INPUT_DELAY; // arm the repeat delay after a move
+            camera_follow_cell(cursor_x, cursor_y);
+        }
     }
     else
     {
