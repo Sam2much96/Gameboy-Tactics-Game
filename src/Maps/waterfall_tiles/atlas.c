@@ -58,6 +58,7 @@ const MapAtlas waterfall_tiles_atlas = {
     Waterfall_flags,
     Waterfall_anims,
     (uint8_t)(sizeof(Waterfall_anims) / sizeof(Waterfall_anims[0])),
-    { 7u, 12u },   /* player: the clearing above the stairs */
-    { 7u,  6u },   /* enemies: under the tree               */
+    { 7u,  6u },   /* player: just under the tree's roots              */
+    { 7u, 15u },   /* enemies: on the stairs (the second one starts on
+                      the step above, (7,14))                          */
 };
