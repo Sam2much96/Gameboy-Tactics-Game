@@ -382,7 +382,7 @@ the narrative.
 `scene_paths.tres`), references to `grid_map`, `player`, `weapon_fx`, `ui_panel`, `dialogue`,
 `enemies: Array[EnemyUnit]`, `_fade: FadeOverlay`, `_actions: BattleActions`,
 `_enemy_ai: EnemyAI`, `_outcome: BattleOutcome`, `state: TurnState`,
-`_has_moved: bool` (true once the player's move has landed this turn).
+`_has_moved: bool` (true once the player's move has landed this turn), `_has_attacked: bool` (true from the moment the player's ATTACK/MAGIC starts until the next player turn).
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
@@ -390,9 +390,9 @@ the narrative.
 | `_on_panel_opened()` | — | void | Refreshes stat display, disables grid input. |
 | `_on_panel_closed()` | — | void | Re-enables grid input. |
 | `_on_confirm_pressed(cell)` **(async)** | `Vector2i` | void | **Move step.** Ignored outside `PLAYER_TURN`, while the panel is open, or once `_has_moved` is set. Delegates to `BattleActions.move_player()`; on success sets `_has_moved` and opens `ui_panel`, on failure leaves the turn in `PLAYER_TURN`. |
-| `_on_action_chosen(action)` **(async)** | `String` | void | Dispatches `UIPanel.action_chosen` against `MenuCommands.ATTACK` / `MAGIC` / `END_TURN` → `_handle_player_attack(false)` / `_handle_player_attack(true)` / (close panel + `_start_enemy_turn()`). |
+| `_on_action_chosen(action)` **(async)** | `String` | void | If ATTACK/MAGIC is pressed while `_has_attacked` is set, announces `ATTACK_AGAIN_WARNING` ("ONE ATTACK PER TURN") and does nothing else. Otherwise dispatches `UIPanel.action_chosen` against `MenuCommands.ATTACK` / `MAGIC` / `END_TURN` → `_handle_player_attack(false)` / `_handle_player_attack(true)` / (close panel + `_start_enemy_turn()`). |
 | `_handle_player_attack(is_magic)` **(async)** | `bool` | void | Sets `BUSY`, delegates to `BattleActions.player_attack()`, restores `PLAYER_TURN` on failure, ends the battle on victory, or starts the enemy turn. |
-| `_start_enemy_turn()` **(async)** | — | void | Sets `ENEMY_TURN`, delegates to `EnemyAI.run_turn()`, ends the battle on player death, otherwise clears `_has_moved` and returns to `PLAYER_TURN`. |
+| `_start_enemy_turn()` **(async)** | — | void | Sets `ENEMY_TURN`, delegates to `EnemyAI.run_turn()`, ends the battle on player death, otherwise clears `_has_moved` and `_has_attacked` and returns to `PLAYER_TURN`. |
 | `_end_battle(message, defeated=null)` **(async)** | `String, Unit?` | void | Sets `GAME_OVER` and delegates presentation/transition to `BattleOutcome.finish()`. |
 
 ### 11a. `BattleSetup extends RefCounted`

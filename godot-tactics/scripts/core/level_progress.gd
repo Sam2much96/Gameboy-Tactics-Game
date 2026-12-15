@@ -2,7 +2,8 @@ extends Node
 
 ## Which map the current run is on. An autoload, so it survives the battle
 ## scene reloading between maps. The maps are every scene in
-## ScenePaths.maps_dir, played in file-name order: winning on one loads the
+## ScenePaths.maps_dir, played in ScenePaths.map_order (then file-name order
+## for any map not listed there): winning on one loads the
 ## next, and winning on the last one wins the game.
 
 var scene_paths: ScenePaths = preload("res://resources/scene_paths.tres")
@@ -16,15 +17,26 @@ func start_new_run() -> void:
 	map_index = 0
 
 
-## Every map scene in the maps folder, sorted by file name.
+## Every map scene in the maps folder, in play order: the files listed in
+## ScenePaths.map_order first, then any others sorted by file name.
 ## ResourceLoader.list_directory() also lists them in exported builds, where
 ## scenes are stored remapped.
 func map_paths() -> PackedStringArray:
-	var paths := PackedStringArray()
+	var files := PackedStringArray()
 	for file in ResourceLoader.list_directory(scene_paths.maps_dir):
 		if file.get_extension() == "tscn":
-			paths.append(scene_paths.maps_dir.path_join(file))
-	paths.sort()
+			files.append(file)
+	files.sort()
+	var ordered := PackedStringArray()
+	for file in scene_paths.map_order:
+		if file in files and not file in ordered:
+			ordered.append(file)
+	for file in files:
+		if not file in ordered:
+			ordered.append(file)
+	var paths := PackedStringArray()
+	for file in ordered:
+		paths.append(scene_paths.maps_dir.path_join(file))
 	return paths
 
 

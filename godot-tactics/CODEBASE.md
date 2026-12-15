@@ -156,10 +156,15 @@ the MAGIC hit effect, played on the target by the `MagicFx` node.
 **Maps and progression.** Each battle is fought on a map from `Map/` (the
 folder is `maps_dir` in `resources/scene_paths.tres`): a TileMap scene cut
 from the same tileset. The `LevelProgress` autoload lists the folder in
-file-name order and remembers which map the run is on; START on the title
+the order given by `map_order` in `resources/scene_paths.tres` (Grassy,
+Desert, Water, then Dungeon; unlisted maps follow by file name) and remembers which map the run is on; START on the title
 screen resets it to the first. `BattleManager._ready()` hands the current map
 to `TacticsGrid.load_map()`, which paints it with its top-left cell moved to
-(0, 0) and makes its extent the playable board (`board_size`); cells a map
+(0, 0) and makes its extent the playable board (`board_size`). A map
+can carry its own enemies as `EnemyUnit` children (`Dungeon_Map` holds the
+`BossUnit` from `scenes/enemies/boss_2.tscn`); `load_map()` hands them over in
+`map_enemies`, and `BattleManager._use_map_enemies()` fights only those in
+place of the scene's default Enemy/Enemy2; cells a map
 leaves empty are not walkable, and neither are tiles with a collision polygon
 on physics layer 0 of `resources/terrain_tileset.tres` — the one TileSet the
 battle grid and every map share. Which tiles block (water, cliffs, hedges, tree
@@ -541,7 +546,9 @@ picked up automatically, however many there are.
   — every living enemy's cell blocks the player's path, not just one — shows
   it, walks it, clears it. A successful move sets `_has_moved`, so closing
   the panel and clicking another cell cannot move the unit a second time;
-  `_start_enemy_turn()` clears it when the next player turn begins. This is the
+  `_start_enemy_turn()` clears it when the next player turn begins. Attacks
+  work the same way with `_has_attacked`: pressing ATTACK or MAGIC again before
+  the next player turn shows "ONE ATTACK PER TURN" in the dialogue box. This is the
   Godot-side equivalent of GB's A-button path/highlight/walk sequence in
   `main()`, just gated by `TurnState` instead of running any time. GB places
   no cap on path length at all; this now does — `UnitStats.move_range`

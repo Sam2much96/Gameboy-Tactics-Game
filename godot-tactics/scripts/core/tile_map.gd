@@ -32,7 +32,8 @@ const TILE_GRASS := Vector2i(0, 0)
 const TILE_CURSOR := Vector2i(9, 0)
 const TILE_PATH := Vector2i(18, 0)  # solid dark tile in 16x16_gameboy_tileset_1.png
 
-## The TileSet's atlas source for the tileset image (the only source).
+## The TileSet's atlas source for the main tileset image, used for the
+## grass fill, cursor and path. Source 1 is the animated waterfall strip.
 const TILE_SOURCE := 0
 
 ## Physics layer of resources/terrain_tileset.tres that marks blocking tiles:
@@ -57,6 +58,21 @@ var board_size := Vector2i(GRID_SIZE, GRID_SIZE)
 ## The loaded map's Marker2D children, by node name, as board cells (e.g.
 ## "ChestSpot" places the treasure chest). Empty when the map has none.
 var map_markers: Dictionary[StringName, Vector2i] = {}
+
+## The loaded map's own camera framing: its "view_cells" metadata (columns,
+## rows to keep on screen), or Vector2.ZERO to use BattleCamera's default.
+## Lower values zoom that map in closer.
+var map_view_cells := Vector2.ZERO
+
+## The loaded map's own enemies: EnemyUnit children of the map scene (such as
+## the boss in Map/Dungeon_Map.tscn), with the board cell each stands on.
+## load_map() takes them out of the map; BattleManager adds them to the battle
+## in place of the battle scene's default enemies. Empty when the map has none.
+var map_enemies: Dictionary[EnemyUnit, Vector2i] = {}
+
+## The loaded map's own drawn children (anything but its Marker2D markers),
+## moved onto this grid by load_map() so they show in the battle.
+var _map_decor: Array[CanvasItem] = []
 
 ## Set to false while a menu/UI panel has focus, to suppress grid input —
 ## mirrors GB's main() only reading d-pad/A for the grid when ui_visible == 0.
@@ -98,7 +114,9 @@ func _rebuild_astar() -> void:
 ## extent the playable board. The map is moved so its top-left painted cell is
 ## (0, 0), wherever it was drawn in its own scene; cells it leaves empty
 ## inside that rectangle are not walkable. A Marker2D child of the map marks a
-## spot by name (see map_markers). A tile the map uses that this
+## spot by name (see map_markers), an EnemyUnit child is an enemy for that map
+## (see map_enemies), and any other drawn child (a backdrop
+## ColorRect, a sprite) is kept and shown with the map. A tile the map uses that this
 ## TileSet has not registered yet is registered on the fly, so new tiles
 ## painted in a map need no change here. Animated tiles (the waterfall and lake
 ## water) keep animating, as their frames live in the shared TileSet.
@@ -109,19 +127,50 @@ func load_map(map_scene: PackedScene) -> void:
 		return
 	var used := map.get_used_rect()
 	clear_layer(BASE_LAYER)
-	var atlas := tile_set.get_source(TILE_SOURCE) as TileSetAtlasSource
 	for cell in map.get_used_cells(0):
+		# Each tile keeps its own image (source): 0 is the main tileset,
+		# 1 the animated waterfall strip, 2 the dungeon tiles.
+		var source_id := map.get_cell_source_id(0, cell)
+		var atlas := tile_set.get_source(source_id) as TileSetAtlasSource
+		if atlas == null:
+			continue
 		# A coordinate inside an animated tile (one of its later frames) maps
 		# to that tile, so the animation plays rather than failing.
 		var coords := atlas.get_tile_at_coords(map.get_cell_atlas_coords(0, cell))
 		if coords == Vector2i(-1, -1):
 			coords = map.get_cell_atlas_coords(0, cell)
 			atlas.create_tile(coords)
-		set_cell(BASE_LAYER, cell - used.position, TILE_SOURCE, coords, 0)
+		set_cell(BASE_LAYER, cell - used.position, source_id, coords, 0)
+	map_view_cells = map.get_meta(&"view_cells", Vector2.ZERO)
 	map_markers.clear()
+	for node in _map_decor:
+		node.queue_free()
+	_map_decor.clear()
+	var shift := Vector2(-used.position * tile_set.tile_size)
+	map_enemies.clear()
 	for child in map.get_children():
-		if child is Marker2D:
+		if child is EnemyUnit:
+			var enemy := child as EnemyUnit
+			map_enemies[enemy] = map.local_to_map(enemy.position) - used.position
+			child.owner = null
+			map.remove_child(child)
+		elif child is Marker2D:
 			map_markers[child.name] = map.local_to_map(child.position) - used.position
+		elif child is CanvasItem:
+			# Anything else the map draws (a backdrop ColorRect, decoration
+			# sprites, ...) moves onto the grid with the same shift as the
+			# tiles; its own z_index decides whether it is behind or in front.
+			# (Node2D and Control both have a `position`.)
+			child.owner = null
+			child.reparent(self, false)
+			child.set(&"position", child.get(&"position") + shift)
+			# Decoration must not catch the mouse: a Control (such as
+			# Water_Map's backdrop ColorRect) stops mouse events by default,
+			# which would keep the cursor from following the mouse and
+			# clicks from reaching the board.
+			if child is Control:
+				(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_map_decor.append(child)
 	map.free()
 
 	board_size = used.size

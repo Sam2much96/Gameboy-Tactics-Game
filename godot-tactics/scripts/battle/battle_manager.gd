@@ -44,12 +44,23 @@ var state: TurnState = TurnState.PLAYER_TURN
 ## panel and clicking another cell cannot move the unit a second time.
 var _has_moved: bool = false
 
+## Set as soon as the player's ATTACK or MAGIC starts, and cleared when the
+## next player turn begins. Pressing ATTACK or MAGIC again before then (during
+## the attack itself or the enemy turn that follows) shows ATTACK_AGAIN_WARNING
+## instead of doing nothing, so the player can see the one-attack rule.
+var _has_attacked: bool = false
+
+## Shown in the dialogue box when the player tries a second attack in a turn.
+const ATTACK_AGAIN_WARNING := "ONE ATTACK PER TURN"
+
 func _ready() -> void:
 	var map := LevelProgress.current_map()
 	if map != null:
 		grid_map.load_map(map)
 		if grid_map.map_markers.has(CHEST_MARKER):
 			chest.position = TacticsGrid.grid_to_world(grid_map.map_markers[CHEST_MARKER])
+		if not grid_map.map_enemies.is_empty():
+			_use_map_enemies()
 	enemies = BattleSetup.collect_enemies(self)
 	BattleSetup.resolve_start_positions(player, enemies, grid_map)
 
@@ -77,6 +88,22 @@ func _ready() -> void:
 	ui_panel.closed.connect(_on_panel_closed)
 
 	await _fade.fade_in()
+
+## A map that brings its own enemies (EnemyUnit children of the map scene,
+## such as the boss in Map/Dungeon_Map.tscn) fights only those: the battle
+## scene's default Enemy/Enemy2 are removed, and each map enemy is added in
+## their place, on the cell it was drawn on in the map.
+func _use_map_enemies() -> void:
+	for child in get_children():
+		if child is EnemyUnit:
+			remove_child(child)
+			child.queue_free()
+	for enemy in grid_map.map_enemies:
+		add_child(enemy)
+		# Drawn under the magic burst, like the default enemies.
+		move_child(enemy, magic_fx.get_index())
+		enemy.grid_pos = grid_map.map_enemies[enemy]
+		enemy.position = TacticsGrid.grid_to_world(enemy.grid_pos)
 
 ## ui_panel (UIPanel, ui_panel.gd) owns its own open/close input handling — see
 ## its class doc — so this only reacts to the result: suppress grid input
@@ -108,6 +135,10 @@ func _on_confirm_pressed(cell: Vector2i) -> void:
 	ui_panel.open()
 
 func _on_action_chosen(action: String) -> void:
+	var is_attack := action == MenuCommands.ATTACK or action == MenuCommands.MAGIC
+	if is_attack and _has_attacked and state != TurnState.GAME_OVER:
+		dialogue.announce(ATTACK_AGAIN_WARNING)
+		return
 	if state != TurnState.PLAYER_TURN:
 		return
 	match action:
@@ -124,8 +155,10 @@ func _on_action_chosen(action: String) -> void:
 ## player can pick something else.
 func _handle_player_attack(is_magic: bool) -> void:
 	state = TurnState.BUSY
+	_has_attacked = true
 	var acted := await _actions.player_attack(is_magic)
 	if not acted:
+		_has_attacked = false
 		state = TurnState.PLAYER_TURN
 		return
 
@@ -148,6 +181,7 @@ func _start_enemy_turn() -> void:
 		await _end_battle("GAME OVER", player)
 		return
 	_has_moved = false
+	_has_attacked = false
 	state = TurnState.PLAYER_TURN
 
 ## Delegates the presentation/transition sequence to BattleOutcome; this

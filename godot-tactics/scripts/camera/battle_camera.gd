@@ -10,7 +10,8 @@ extends Camera2D
 ## The least number of board cells (columns, rows) to keep on screen. The zoom
 ## is the largest whole number that still shows this many, so pixel art stays
 ## crisp; with the default viewport that is 5x, about 14 x 8 cells. Lower it
-## to zoom in further, raise it to see more of the board.
+## to zoom in further, raise it to see more of the board. A map can set its
+## own with a "view_cells" metadata entry (see TacticsGrid.map_view_cells).
 @export var view_cells := Vector2(10, 8)
 
 ## Empty world-space margin the camera may show past each board edge.
@@ -52,7 +53,10 @@ func _fit_zoom() -> void:
 	var cell := float(TacticsGrid.CELL_PX)
 	if view.x <= 0.0 or view.y <= 0.0:
 		return
-	var fit := minf(view.x / (view_cells.x * cell), view.y / (view_cells.y * cell))
+	var cells := view_cells
+	if grid != null and grid.map_view_cells != Vector2.ZERO:
+		cells = grid.map_view_cells
+	var fit := minf(view.x / (cells.x * cell), view.y / (cells.y * cell))
 	var whole := maxf(floorf(fit), 1.0)
 	zoom = Vector2(whole, whole)
 

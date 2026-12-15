@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" uid="uid://cb4g1xnuiyw31" path="res://character/Boss_2.png" id="1_tex"]
+[ext_resource type="Script" path="res://scripts/core/boss_unit.gd" id="2_script"]
+[ext_resource type="Resource" path="res://resources/boss2_stats.tres" id="3_stats"]
+
+[node name="Boss2" type="Sprite2D"]
+texture_filter = 1
+texture = ExtResource("1_tex")
+hframes = 8
+script = ExtResource("2_script")
+stats = ExtResource("3_stats")
