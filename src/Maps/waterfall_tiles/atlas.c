@@ -6,9 +6,11 @@
 
 #include "../maps.h"
 #include "Waterfall_tiles.h"
+#include "Waterfall.h"
 
-/* One entry per 16x16 Waterfall_tiles tile, in GBTD order.  Edit these to
-   change which tiles block movement. */
+/* One entry per 16x16 Waterfall_tiles tile, in GBTD order.  The map's
+   collision comes from Waterfall_collision below; this table sets the
+   tileset's size and is what a cell would use without that grid. */
 static const uint8_t Waterfall_flags[] = {
     TILE_WALKABLE, /*  0  ground under the trunk, roots   */
     TILE_SOLID,    /*  1  waterfall, frame 1 (animated)   */
@@ -45,6 +47,36 @@ static const uint8_t Waterfall_flags[] = {
 };
 MAP_ATLAS_CHECK(waterfall_tiles, Waterfall_flags)
 
+/* Which cells block movement, one per map cell, row by row (17 x 16), as in
+   the collision drawing: X = solid, _ = walkable.  Per cell rather than
+   per tile because some tiles are walkable in one place and solid in another
+   (slope tile 12 is walkable at (11,12) but solid at (6,13) and (9,13)). */
+#define X TILE_SOLID
+#define _ TILE_WALKABLE
+static const uint8_t Waterfall_collision[] = {
+/*  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 */
+    X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X, X,   /*  0  cliff top */
+    X, X, X, X, _, X, X, X, X, X, X, _, X, X, X, X, X,   /*  1  cliff, canopy; ground on both sides */
+    X, X, X, X, _, X, X, X, X, X, X, _, X, X, X, X, X,   /*  2 */
+    X, X, X, X, _, X, X, X, X, X, X, _, X, X, X, X, X,   /*  3 */
+    X, X, X, X, _, X, X, X, X, X, X, _, X, X, X, X, X,   /*  4  waterfall and trunks */
+    X, X, X, X, _, X, X, X, X, X, _, _, X, X, X, X, X,   /*  5  tree roots; root tips on the right */
+    X, X, X, X, _, X, X, X, X, X, X, _, X, X, X, X, X,   /*  6  tree base (9,0,0,3 and roots) blocks */
+    X, X, X, X, _, _, _, _, _, _, _, _, X, X, X, X, X,   /*  7  open ground */
+    X, X, X, X, _, _, _, _, _, _, _, _, X, X, X, X, X,   /*  8 */
+    X, X, X, X, _, _, _, _, _, _, _, _, X, X, X, X, X,   /*  9 */
+    X, X, X, X, _, _, _, _, _, _, _, _, X, X, X, X, X,   /* 10 */
+    X, X, X, X, _, _, _, _, _, _, _, _, X, X, X, X, X,   /* 11 */
+    X, X, X, X, X, _, _, _, _, _, _, _, X, X, X, X, X,   /* 12  slope top on the left blocks */
+    X, X, X, X, X, X, X, _, X, X, X, X, X, X, X, X, X,   /* 13  only the top of the stairs is open */
+    X, X, X, X, X, X, X, _, X, X, X, X, X, X, X, X, X,   /* 14  the stairs */
+    X, X, X, X, X, X, X, _, X, X, X, X, X, X, X, X, X,   /* 15  the stairs */
+};
+#undef X
+#undef _
+MAP_COLLISION_CHECK(waterfall_tiles, Waterfall_collision,
+                    Waterfall_mapWidth, Waterfall_mapHeight)
+
 /* The map paints tile 1 (waterfall) and tile 30 (river); each flips to its
    second frame and back. */
 static const TileAnim Waterfall_anims[] = {
@@ -58,7 +90,8 @@ const MapAtlas waterfall_tiles_atlas = {
     Waterfall_flags,
     Waterfall_anims,
     (uint8_t)(sizeof(Waterfall_anims) / sizeof(Waterfall_anims[0])),
-    { 7u,  6u },   /* player: just under the tree's roots              */
+    { 7u,  7u },   /* player: just below the tree's base               */
     { 7u, 15u },   /* enemies: on the stairs (the second one starts on
                       the step above, (7,14))                          */
+    Waterfall_collision,
 };

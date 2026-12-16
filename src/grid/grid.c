@@ -24,7 +24,8 @@ typedef char astar_must_hold_the_largest_map
 // ─────────────────────────────────────────────
 // THE GRID — equivalent to Godot's Dic{}
 // Godot's Dic[cell]["Type"], now read from the current map: each cell's
-// flags are its 16x16 tile's entry in the map's atlas (Maps/maps.h).
+// flags are its 16x16 tile's entry in the map's atlas (Maps/maps.h), or the
+// cell's entry in the atlas's per-cell collision grid when it has one.
 // ─────────────────────────────────────────────
 
 static uint8_t cell_flags[MAP_MAX_CELLS];   /* TILE_SOLID etc., y*map_w+x */
@@ -94,6 +95,12 @@ void grid_init(const MapDef *map)
     i = 0u;
     for (y = 0u; y < map_h; y++)
         for (x = 0u; x < map_w; x++) {
+            if (cur_atlas->collision) {
+                /* The map's own per-cell collision grid. */
+                cell_flags[i] = cur_atlas->collision[i];
+                i++;
+                continue;
+            }
             t = map_tile(x, y);
             /* Tiles past the end of the table count as solid so a bad map
                can't send units into garbage. */

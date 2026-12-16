@@ -55,6 +55,11 @@ typedef struct {
     uint8_t         anim_count;
     MapCell         player_start; /* nearest open cell is used if solid    */
     MapCell         enemy_start;  /* every enemy starts here, un-stacked   */
+    const uint8_t  *collision;    /* optional: one flag per map cell, row
+                                     by row (w*h), used instead of `flags`
+                                     when the same tile is solid in one
+                                     place and walkable in another; 0 = go
+                                     by each cell's tile                    */
 } MapAtlas;
 
 typedef struct {
@@ -75,6 +80,13 @@ extern const MapAtlas DEFAULT_ATLAS;
 #define MAP_ATLAS_CHECK(name, flags) \
     typedef char name##_tileset_must_have_at_most_32_tiles \
         [(sizeof(flags) <= MAP_TILES_MAX) ? 1 : -1];
+
+/* Checks a per-cell collision grid against its map's size:
+   MAP_COLLISION_CHECK(waterfall_tiles, Waterfall_collision,
+                       Waterfall_mapWidth, Waterfall_mapHeight) */
+#define MAP_COLLISION_CHECK(name, grid, w, h) \
+    typedef char name##_collision_must_have_one_entry_per_cell \
+        [(sizeof(grid) == (w) * (h)) ? 1 : -1];
 
 /* The map after `current` in MAPS[], which is in Maps/order.txt's order:
    MAP_NONE gives the first map (and so does the last, though run_battle()

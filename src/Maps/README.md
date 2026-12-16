@@ -74,6 +74,13 @@ A map that has its own tileset lives in a folder, `src/Maps/<dir>/`, with:
   waterfall and `{ 30, 30, 31, 24 }` for the river;
 - **start cells** for the player and the enemies (the nearest open cell is
   used if one is solid).
+- optionally, **a per-cell collision grid**, one `TILE_SOLID` / `TILE_WALKABLE`
+  per map cell, row by row, used instead of the tile table when the same tile
+  should block in one place and not in another. The waterfall has one
+  (`Waterfall_collision`, `X` = solid, `_` = walkable): only the open ground in
+  the middle, the strips beside the waterfall and the stairs are walkable;
+  the tree's base row and the slope tops beside the stairs block.
+  `MAP_COLLISION_CHECK` stops the build if its size doesn't match the map.
 
 The folder needs an `atlas.c` for the build to see it. Every `.c` file in it
 is compiled.
@@ -105,7 +112,7 @@ const uint8_t TILE_FLAGS[TILESET_TILE_COUNT] = {
 ```
 
 When a battle loads a map, each grid cell takes the flag of the tile drawn
-there. Solid cells are skipped by:
+there (or its own entry in the map's per-cell collision grid, if it has one). Solid cells are skipped by:
 
 - **pathfinding**, for both the player and the enemies (`grid/grid.c`,
   `path_walkable()`)
