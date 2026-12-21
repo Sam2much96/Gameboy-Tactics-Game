@@ -55,7 +55,7 @@ Control
 └─ (scripts/title/title_screen.gd — no class_name)
 
 Camera2D
-└─ BattleCamera                   scripts/camera/battle_camera.gd
+└─ BattleCamera                   scripts/Camera/battle_camera.gd
 ```
 
 Composition (not inheritance): `BattleManager` owns/references one

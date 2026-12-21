@@ -430,48 +430,48 @@ theme = ExtResource("3_4hsmc")
 
 [node name="Button" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=512988668]
 layout_mode = 2
-text = "1"
+text = "a"
 flat = true
 
 [node name="Button2" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=818285731]
 layout_mode = 2
-text = "2
+text = "b
 "
 flat = true
 
 [node name="Button3" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=1550277147]
 layout_mode = 2
-text = "3"
+text = "c"
 flat = true
 
 [node name="Button4" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=623129534]
 layout_mode = 2
-text = "4"
+text = "d"
 flat = true
 
 [node name="Button5" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=1616626733]
 layout_mode = 2
-text = "5"
+text = "e"
 flat = true
 
 [node name="Button6" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=288162477]
 layout_mode = 2
-text = "6"
+text = "f"
 flat = true
 
 [node name="Button7" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=1086250212]
 layout_mode = 2
-text = "7"
+text = "g"
 flat = true
 
 [node name="Button8" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=37907753]
 layout_mode = 2
-text = "8"
+text = "h"
 flat = true
 
 [node name="Button9" type="Button" parent="Node2D/VBoxContainer/HBoxContainer4" unique_id=1804580143]
 layout_mode = 2
-text = "9"
+text = "i"
 flat = true
 
 [node name="HBoxContainer5" type="HBoxContainer" parent="Node2D/VBoxContainer" unique_id=1204692995]
@@ -480,45 +480,45 @@ theme = ExtResource("3_4hsmc")
 
 [node name="Button" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=469217484]
 layout_mode = 2
-text = "0"
+text = "j"
 flat = true
 
 [node name="Button2" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=2051306771]
 layout_mode = 2
-text = "  "
+text = "k"
 flat = true
 
 [node name="Button3" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=1760727384]
 layout_mode = 2
-text = "-"
+text = "l"
 flat = true
 
 [node name="Button4" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=1426804954]
 layout_mode = 2
-text = "+"
+text = "m"
 flat = true
 
 [node name="Button5" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=899206298]
 layout_mode = 2
-text = "("
+text = "n"
 flat = true
 
 [node name="Button6" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=166516333]
 layout_mode = 2
-text = ")"
+text = "o"
 flat = true
 
 [node name="Button7" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=1600260976]
 layout_mode = 2
-text = "_"
+text = "p"
 flat = true
 
 [node name="Button8" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=626080214]
 layout_mode = 2
-text = "$"
+text = "q"
 flat = true
 
 [node name="Button9" type="Button" parent="Node2D/VBoxContainer/HBoxContainer5" unique_id=693964042]
 layout_mode = 2
-text = "@"
+text = "r"
 flat = true

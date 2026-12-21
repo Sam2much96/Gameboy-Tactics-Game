@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/title/name_entry.gd" id="1_entry"]
+[ext_resource type="PackedScene" path="res://UI/NarrationUI.tscn" id="2_narration"]
+[ext_resource type="PackedScene" path="res://UI/WriterUI.tscn" id="3_writer"]
+
+[node name="NameEntry" type="Node"]
+script = ExtResource("1_entry")
+
+[node name="NarrationUI" parent="." instance=ExtResource("2_narration")]
+
+[node name="WriterUI" parent="." instance=ExtResource("3_writer")]

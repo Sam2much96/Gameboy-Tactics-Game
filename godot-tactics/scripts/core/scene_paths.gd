@@ -8,6 +8,10 @@ extends Resource
 @export_file("*.tscn") var title_scene: String
 @export_file("*.tscn") var battle_scene: String
 @export_file("*.tscn") var settings_scene: String
+## Where START on the title screen goes: the story intro and name entry,
+## which then starts the battle. The default holds even if the .tres is saved
+## without this property.
+@export_file("*.tscn") var name_entry_scene: String = "res://scenes/name_entry.tscn"
 ## Folder of map scenes (TileMaps cut from the battle tileset) — see the
 ## LevelProgress autoload.
 @export_dir var maps_dir: String

@@ -14,11 +14,12 @@
 [ext_resource type="PackedScene" uid="uid://brstf0b1e8jvb" path="res://scenes/pointer.tscn" id="9_efxa6"]
 [ext_resource type="Script" uid="uid://cceair7x6gd1x" path="res://scripts/ui/dialogue.gd" id="11_dg77c"]
 [ext_resource type="Script" uid="uid://c8cch5oy73h7o" path="res://scripts/core/weapon_fx.gd" id="12_wfx"]
-[ext_resource type="Script" uid="uid://bwgdoq0wxyu2v" path="res://scripts/camera/battle_camera.gd" id="13_cam"]
+[ext_resource type="Script" uid="uid://bwgdoq0wxyu2v" path="res://scripts/Camera/battle_camera.gd" id="13_cam"]
 [ext_resource type="Resource" path="res://resources/enemy2_stats.tres" id="14_enemy2"]
 [ext_resource type="Texture2D" uid="uid://vvid3xyrnjtv" path="res://character/boss_1.png" id="15_boss"]
 [ext_resource type="Texture2D" uid="uid://c10jn5tgppkf1" path="res://character/magic_1_fx.png" id="16_magic"]
 [ext_resource type="Script" uid="uid://c5kpxgk8xbxbr" path="res://scripts/core/magic_fx.gd" id="17_mfx"]
+[ext_resource type="Script" path="res://scripts/Camera/camera_shake.gd" id="18_shake"]
 [ext_resource type="TileSet" uid="uid://c0i0ygr5vjgfj" path="res://resources/terrain_tileset.tres" id="terrain_ts"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_vivmo"]
@@ -224,6 +225,9 @@ position_smoothing_speed = 8.0
 script = ExtResource("13_cam")
 margin = 4.0
 grid = NodePath("../TileMap")
+
+[node name="CameraShake" type="Node" parent="Camera2D"]
+script = ExtResource("18_shake")
 
 [node name="WindowLayer" type="CanvasLayer" parent="." unique_id=147856844]
 

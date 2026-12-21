@@ -2,7 +2,9 @@ extends TileMapLayer
 
 ## The writer UI (UI/WriterUI.tscn): a Game Boy-style name entry screen.
 ##
-## Every Button under VBoxContainer (one HBoxContainer per row) is a key. A
+## Every Button under VBoxContainer (one HBoxContainer per row) is a key, and
+## the script adds an END key in the shortest row's free slot: pressing it
+## calls submit(), which is how the player finishes typing. A
 ## hand pointer, added by this script, points at the key that has focus. Arrow
 ## keys move it around the grid, moving the mouse over a key moves it there,
 ## and Enter/Space or a click types that key. Backspace (or Escape) deletes
@@ -38,6 +40,11 @@ signal text_submitted(final_text: String)
 ## The property set on each receiver, such as `text` on a Label.
 @export var receiver_property: StringName = &"text"
 
+## Adds the END key that finishes typing (see submit()).
+@export var add_end_key: bool = true
+## The END key's label.
+@export var end_key_text: String = "END"
+
 ## Shown in the label while nothing has been typed yet. Left empty, the
 ## label's own text from the scene ("Name") is used.
 @export var placeholder: String = ""
@@ -61,6 +68,7 @@ const PRESS_FLASH_TIME := 0.12
 var _grid: Array[Array] = []
 var _pointer: Sprite2D
 var _focused: Button
+var _end_key: Button
 
 
 func _ready() -> void:
@@ -73,13 +81,20 @@ func _ready() -> void:
 
 	if placeholder.is_empty():
 		placeholder = _label.text
+	if add_end_key:
+		_add_end_key()
 	_collect_keys()
 	_link_focus()
 	_show_text()
-	if not _grid.is_empty() and not _grid[0].is_empty():
-		# Wait a frame so the containers have laid the keys out before the
-		# pointer is placed next to the first one.
-		await get_tree().process_frame
+	# Wait a frame so the containers have laid the keys out before the
+	# pointer is placed next to the first one.
+	await get_tree().process_frame
+	focus_first_key()
+
+
+## Puts the pointer on the first key. Call it after showing a hidden writer.
+func focus_first_key() -> void:
+	if is_visible_in_tree() and not _grid.is_empty() and not _grid[0].is_empty():
 		(_grid[0][0] as Button).grab_focus()
 
 
@@ -116,6 +131,22 @@ func delete_last() -> void:
 ## next screen): emits text_submitted with the text.
 func submit() -> void:
 	text_submitted.emit(text)
+
+
+## Adds the END key at the end of the row with the fewest keys (the S-Z row
+## in UI/WriterUI.tscn), styled like the other keys.
+func _add_end_key() -> void:
+	var shortest: Node = null
+	for row in _rows.get_children():
+		if shortest == null or row.get_child_count() < shortest.get_child_count():
+			shortest = row
+	if shortest == null:
+		return
+	_end_key = Button.new()
+	_end_key.name = "EndKey"
+	_end_key.text = end_key_text
+	_end_key.flat = true
+	shortest.add_child(_end_key)
 
 
 ## Fills _grid with the Buttons of each row and wires each one up.
@@ -160,6 +191,10 @@ func _on_key_focused(button: Button) -> void:
 
 
 func _on_key_pressed(button: Button) -> void:
+	if button == _end_key:
+		_flash_pointer()
+		submit()
+		return
 	# The space key's label is blank; any other key types its own label.
 	var character := " " if button.text.strip_edges().is_empty() else button.text.strip_edges()
 	type_character(character)

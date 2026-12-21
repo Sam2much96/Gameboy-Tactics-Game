@@ -78,4 +78,5 @@ func _on_option_chosen(i: int) -> void:
 	_busy = true
 	LevelProgress.start_new_run()
 	await _fade.fade_out()
-	get_tree().change_scene_to_file(scene_paths.battle_scene)
+	# The story intro asks the player's name, then starts the battle.
+	get_tree().change_scene_to_file(scene_paths.name_entry_scene)

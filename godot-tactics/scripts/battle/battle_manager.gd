@@ -21,7 +21,12 @@ enum TurnState { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER }
 @onready var ui_panel: UIPanel = $WindowLayer/UI_Menu
 @onready var dialogue: DialogueUI = $WindowLayer/Dialogue_UI
 @onready var camera: BattleCamera = $Camera2D
+@onready var camera_shake: CameraShake = $Camera2D/CameraShake
 @onready var chest: Sprite2D = $Chest
+
+## The narration box that tells each map's part of the story
+## (Dialogue/Dialog.ink) when its battle begins.
+const NARRATION_SCENE := preload("res://UI/NarrationUI.tscn")
 
 ## Name of the Marker2D a map can place to put the treasure chest on one of
 ## its cells; without one the chest keeps its spot in scenes/main.tscn.
@@ -82,6 +87,8 @@ func _ready() -> void:
 		enemy.stepped.connect(camera.focus_on_cell)
 	grid_map.place_cursor(player.grid_pos)
 	camera.focus_on(player.position, true)
+	# Every spell burst (the player's MAGIC, the boss's dark bolts) shakes the view.
+	magic_fx.burst_started.connect(camera_shake.shake)
 
 	_fade = FadeOverlay.new()
 	add_child(_fade)
@@ -99,6 +106,23 @@ func _ready() -> void:
 	ui_panel.closed.connect(_on_panel_closed)
 
 	await _fade.fade_in()
+	if map != null:
+		await _play_narration(Story.knot_for_map(map.resource_path))
+
+## Shows `knot` of the story in the narration box, with the battle paused
+## (no grid input, no actions) until it has been read. Does nothing for "".
+func _play_narration(knot: String) -> void:
+	if knot.is_empty():
+		return
+	var previous_state := state
+	state = TurnState.BUSY
+	grid_map.input_enabled = false
+	var narration := NARRATION_SCENE.instantiate()
+	add_child(narration)
+	await narration.get_node("Node2D").play_knot(knot)
+	narration.queue_free()
+	grid_map.input_enabled = true
+	state = previous_state
 
 ## A map that brings its own enemies (EnemyUnit children of the map scene,
 ## such as the boss in Map/Dungeon_Map.tscn) fights only those: the battle
@@ -192,6 +216,8 @@ func _handle_player_attack(is_magic: bool) -> void:
 			state = TurnState.GAME_OVER
 			await _outcome.next_map("MAP %d OF %d CLEAR" % [cleared, LevelProgress.map_count()])
 		else:
+			state = TurnState.GAME_OVER
+			await _play_narration(Story.GAME_WON_KNOT)
 			await _end_battle("GAME WON")
 		return
 	_start_enemy_turn()
@@ -201,7 +227,12 @@ func _start_enemy_turn() -> void:
 	dialogue.announce(ENEMY_TURN_TEXT)
 	await _enemy_ai.run_turn()
 	if not player.is_alive():
-		await _end_battle("GAME OVER", player)
+		# The defeat flashes play first, so the narration reads over the
+		# empty spot where the player fell; then the usual GAME OVER.
+		state = TurnState.GAME_OVER
+		await player.play_defeat()
+		await _play_narration(Story.GAME_OVER_KNOT)
+		await _end_battle("GAME OVER")
 		return
 	_has_attacked = false
 	_start_player_turn()

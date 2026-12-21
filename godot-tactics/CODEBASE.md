@@ -24,9 +24,13 @@ Files are grouped by responsibility so related code sits together:
 | Directory | Contents |
 |---|---|
 | `scripts/core/` | Grid, units and the shared helpers every scene uses (`TacticsGrid`, `Unit`/`PlayerUnit`/`EnemyUnit`, `UnitStats`, `UIPalette`, `ScenePaths`, `WeaponFx`, `InputActions`, `MenuCommands`) |
-| `UI/WriterUI.tscn` + `scripts/ui/writer_ui.gd` | Name entry screen: a hand pointer (added by the script) points at the focused key, arrow keys/mouse move it, Enter/click types the key and Backspace deletes; the label shows the text, kept in the exported `text` and sent to `receivers` and the `text_changed`/`text_submitted` signals |
+| `Dialogue/Dialog.ink` | The story, in ink: the intro (asks the player's name with `# ask_name`), one knot per map named after its file (`grassy_map`, `desert_map`, `water_map`, `dungeon_map`), `game_won` and `game_over`. Read by `InkStory` (`scripts/core/ink_story.gd`), a small reader for the ink used there (knots, lines, `{variable}`, `VAR`, tag lines, diverts), through the `Story` autoload (`scripts/core/story.gd`), which keeps `player_name` for the run. Exports include it via `include_filter`. |
+| `UI/NarrationUI.tscn` + `scripts/ui/narration_ui.gd` | Narration box: `play_knot(knot, on_tag)` types each line out (font size 8, word wrap); Enter/Space/click finishes or advances. `BattleManager` plays each map's knot after the fade-in (battle paused meanwhile) `game_won` before GAME WON, and `game_over` after the player's defeat flashes, before GAME OVER. |
+| `scenes/name_entry.tscn` + `scripts/title/name_entry.gd` | After START: plays the intro in the narration box, swaps to the writer at `# ask_name`, stores the name (END key) in `Story.player_name`, then starts the battle (`ScenePaths.name_entry_scene`). |
+| `tools/font/build_font.py` | Builds `Fonts/TacticsPixel.ttf`, including its lowercase letters (4-pixel x-height, 2-pixel descenders). |
+| `UI/WriterUI.tscn` + `scripts/ui/writer_ui.gd` | Name entry screen: a hand pointer (added by the script) points at the focused key, arrow keys/mouse move it, Enter/click types the key, Backspace deletes and the END key it adds calls `submit()`; the label shows the text, kept in the exported `text` and sent to `receivers` and the `text_changed`/`text_submitted` signals |
 | `scripts/battle/` | The battle scene's turn loop and its helpers (`BattleManager`, `BattleSetup`, `BattleActions`, `EnemyAI`, `BattleOutcome`, `Combat`) |
-| `scripts/camera/` | World cameras (`BattleCamera`, which frames the whole board) |
+| `scripts/Camera/` | World cameras (`BattleCamera`, which frames the whole board) and `CameraShake` (`camera_shake.gd`: a child of the `Camera2D` that shakes its `offset` on every `MagicFx` burst) |
 | `scripts/ui/` | The shared WindowLayer panel bases and their concrete panels (`WindowPanel`, `SlidingPanel`, `UIPanel`, `DialogueUI`), plus the fade and result overlays |
 | `scripts/title/` | The title scene's menu and mouse pointer |
 | `scenes/` | All scenes (`main.tscn`, `title_screen.tscn`, `music.tscn`, `pointer.tscn`) |
@@ -76,7 +80,7 @@ Scene transitions are loaded from the `ScenePaths` resource
 (`resources/scene_paths.tres`) rather than path literals in code. Art still lives in its existing per-kind folders (`character/` for
 character/tile art, `weapons/` for weapon/item art, `art/` for title/result
 illustrations, `UI/` for pointer images), while scripts are grouped under
-`scripts/core/`, `scripts/battle/`, `scripts/camera/`, `scripts/ui/` and `scripts/title/`,
+`scripts/core/`, `scripts/battle/`, `scripts/Camera/`, `scripts/ui/` and `scripts/title/`,
 scenes under `scenes/`, and data resources (the unit-stats `.tres` files,
 `## 4`, plus `ui_palette.tres`, `scene_paths.tres` and `gameboy_theme.tres`)
 under `resources/`.
@@ -265,7 +269,7 @@ cut from `16x16_gameboy_tileset_1.png` (`TileSetAtlasSource_efxa6`,
 **Sizing & slide.** `WindowPanel._match_camera_zoom()` (shared base for this
 panel and `DialogueUI`) sets the node's own `scale` to
 match the active `Camera2D`'s zoom (derived by `BattleCamera` in
-`scripts/camera/battle_camera.gd` — ~`3.86` at the default 1152×648 viewport) —
+`scripts/Camera/battle_camera.gd` — ~`3.86` at the default 1152×648 viewport) —
 needed because `WindowLayer` is a `CanvasLayer`, which renders in raw screen
 pixels and ignores the camera's zoom entirely; without this the panel's 8x8
 tiles would render at native size next to the zoomed-in grid and look tiny.
@@ -488,7 +492,7 @@ and the scene.
   handlers. Note there's no `_unhandled_input`/menu-toggle handling here
   anymore — `ui_panel` (`scripts/ui/ui_panel.gd`) owns opening/closing itself (`## 5`),
   this file only reacts to the result.
-  - The `Camera2D` (`BattleCamera` in `scripts/camera/battle_camera.gd`) frames the whole
+  - The `Camera2D` (`BattleCamera` in `scripts/Camera/battle_camera.gd`) frames the whole
     battlefield automatically: it derives `position` (painted-board centre)
     and `zoom` (fit the TileMap's actual world-space used rect plus a margin
     into the real viewport) from the grid, and re-fits on viewport resize.

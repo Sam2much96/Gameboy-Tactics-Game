@@ -3,6 +3,7 @@
 [ext_resource type="FontFile" uid="uid://dqo6nt518g5gy" path="res://Fonts/TacticsPixel.ttf" id="1_hrynx"]
 
 [resource]
+default_font = ExtResource("1_hrynx")
 Button/colors/font_color = Color(0, 0, 0, 1)
 Button/fonts/font = ExtResource("1_hrynx")
 Label/colors/font_color = Color(0, 0, 0, 1)

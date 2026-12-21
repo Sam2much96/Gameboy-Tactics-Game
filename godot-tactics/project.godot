@@ -25,6 +25,7 @@ config/icon="uid://bjvhiypl46vjy"
 Music="*res://scenes/music.tscn"
 GameSettings="*res://scripts/core/game_settings.gd"
 LevelProgress="*res://scripts/core/level_progress.gd"
+Story="*res://scripts/core/story.gd"
 
 [display]
 
