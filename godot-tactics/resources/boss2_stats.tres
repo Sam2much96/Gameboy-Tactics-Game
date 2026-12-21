@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_stats")
 max_hp = 16
-atk = 5
+atk = 3
 def = 1
 max_mp = 0
 move_range = 3

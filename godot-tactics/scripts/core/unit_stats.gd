@@ -14,8 +14,17 @@ extends Resource
 @export var def: int = 2
 @export var max_mp: int = 0
 
-## Tiles the unit may move in one turn.
+## Tiles the unit may move in one turn. The player can split them over
+## several moves in the same turn; an enemy walks them in one go.
 @export var move_range: int = 4
+
+## Percent of the unit's attack damage lost for each tile it walked earlier
+## in the same turn, so standing still hits hardest. Applies to the player's
+## ATTACK/MAGIC and to every enemy's and the boss's attacks.
+@export_range(0, 100) var move_attack_penalty: int = 10
+## The least potency (percent of full damage) an attack keeps however far
+## the unit walked first.
+@export_range(0, 100) var min_attack_potency: int = 50
 
 ## Grid distance at which the unit's physical and magic attacks connect.
 @export var attack_range: int = 1

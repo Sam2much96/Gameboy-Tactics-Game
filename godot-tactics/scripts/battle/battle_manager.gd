@@ -39,10 +39,14 @@ var _enemy_ai: EnemyAI
 var _outcome: BattleOutcome
 var state: TurnState = TurnState.PLAYER_TURN
 
-## Movement is the player's one action-enabling step per turn. Reset when a
-## new player turn begins, set once a move actually lands, so closing the
-## panel and clicking another cell cannot move the unit a second time.
-var _has_moved: bool = false
+## Tiles the player can still walk this turn. Each turn starts with
+## stats.move_range, and every move spends the tiles it walked, so the
+## movement can be split over several clicks until it runs out.
+var _moves_left: int = 0
+
+## Tiles walked so far this turn. Each one weakens this turn's ATTACK/MAGIC
+## (Combat.attack_potency()).
+var _steps_moved: int = 0
 
 ## Set as soon as the player's ATTACK or MAGIC starts, and cleared when the
 ## next player turn begins. Pressing ATTACK or MAGIC again before then (during
@@ -52,6 +56,12 @@ var _has_attacked: bool = false
 
 ## Shown in the dialogue box when the player tries a second attack in a turn.
 const ATTACK_AGAIN_WARNING := "ONE ATTACK PER TURN"
+
+## Shown when each side's turn begins, so the player can tell one turn from
+## the next: a player turn allows one ATTACK or MAGIC, and the enemies' turn
+## after it is short.
+const ENEMY_TURN_TEXT := "ENEMY TURN"
+const PLAYER_TURN_TEXT := "YOUR TURN"
 
 func _ready() -> void:
 	var map := LevelProgress.current_map()
@@ -63,6 +73,7 @@ func _ready() -> void:
 			_use_map_enemies()
 	enemies = BattleSetup.collect_enemies(self)
 	BattleSetup.resolve_start_positions(player, enemies, grid_map)
+	_start_player_turn()
 
 	# The camera is zoomed in, so it follows the cursor (wired in BattleCamera)
 	# and whichever unit is walking, and starts on the player.
@@ -77,7 +88,7 @@ func _ready() -> void:
 	_fade.snap_opaque()
 
 	_actions = BattleActions.new(player, enemies, grid_map, ui_panel, dialogue, weapon_fx, magic_fx)
-	_enemy_ai = EnemyAI.new(enemies, player, grid_map, weapon_fx)
+	_enemy_ai = EnemyAI.new(enemies, player, grid_map, weapon_fx, magic_fx, dialogue)
 	_outcome = BattleOutcome.new(
 		self, dialogue, _fade, scene_paths.title_scene, scene_paths.battle_scene
 	)
@@ -117,22 +128,33 @@ func _on_panel_closed() -> void:
 	grid_map.input_enabled = true
 
 func _on_confirm_pressed(cell: Vector2i) -> void:
-	if state != TurnState.PLAYER_TURN or ui_panel.is_open or _has_moved:
+	if state != TurnState.PLAYER_TURN or ui_panel.is_open or _moves_left <= 0:
 		return
 
 	state = TurnState.BUSY
-	var moved := await _actions.move_player(cell)
-	if not moved:
-		state = TurnState.PLAYER_TURN
+	var steps := await _actions.move_player(cell, _moves_left)
+	state = TurnState.PLAYER_TURN
+	if steps == 0:
 		return
 
-	_has_moved = true
-	state = TurnState.PLAYER_TURN
-	# The move is the player's one action-enabling step each turn — open the
-	# battle panel automatically right after it lands so Attack/Magic/End
-	# turn are one click away, instead of requiring a separate manual
-	# menu_toggle press every time.
+	_moves_left -= steps
+	_steps_moved += steps
+	if _moves_left > 0:
+		# More movement is left: keep the grid clickable, and say how much is
+		# left and what walking has cost the attack. The panel can still be
+		# opened (Tab or a double-click) to attack from here.
+		dialogue.announce("MOVES %d ATK POWER %d%%" % [_moves_left, _attack_potency()])
+		return
+	# Movement used up: open the battle panel right away so Attack/Magic/End
+	# turn are one click away.
 	ui_panel.open()
+
+## Percent of full damage the player's ATTACK/MAGIC deals after the tiles it
+## has walked this turn.
+func _attack_potency() -> int:
+	return Combat.attack_potency(
+		_steps_moved, player.stats.move_attack_penalty, player.stats.min_attack_potency
+	)
 
 func _on_action_chosen(action: String) -> void:
 	var is_attack := action == MenuCommands.ATTACK or action == MenuCommands.MAGIC
@@ -156,7 +178,7 @@ func _on_action_chosen(action: String) -> void:
 func _handle_player_attack(is_magic: bool) -> void:
 	state = TurnState.BUSY
 	_has_attacked = true
-	var acted := await _actions.player_attack(is_magic)
+	var acted := await _actions.player_attack(is_magic, _attack_potency())
 	if not acted:
 		_has_attacked = false
 		state = TurnState.PLAYER_TURN
@@ -176,13 +198,20 @@ func _handle_player_attack(is_magic: bool) -> void:
 
 func _start_enemy_turn() -> void:
 	state = TurnState.ENEMY_TURN
+	dialogue.announce(ENEMY_TURN_TEXT)
 	await _enemy_ai.run_turn()
 	if not player.is_alive():
 		await _end_battle("GAME OVER", player)
 		return
-	_has_moved = false
 	_has_attacked = false
+	_start_player_turn()
 	state = TurnState.PLAYER_TURN
+	dialogue.announce(PLAYER_TURN_TEXT)
+
+## A new player turn: the full movement again, and full attack power.
+func _start_player_turn() -> void:
+	_moves_left = player.stats.move_range
+	_steps_moved = 0
 
 ## Delegates the presentation/transition sequence to BattleOutcome; this
 ## manager only owns the terminal turn state.

@@ -17,6 +17,18 @@ static func physical_damage(attack: int, defence: int) -> int:
 	return max(1, attack - defence)
 
 
+## Percent of full damage an attack keeps after walking `steps_moved` tiles
+## earlier in the turn: `penalty` percent less per tile, never below
+## `min_potency`.
+static func attack_potency(steps_moved: int, penalty: int, min_potency: int) -> int:
+	return maxi(min_potency, 100 - steps_moved * penalty)
+
+
+## `damage` scaled to `potency` percent, rounded, never below 1.
+static func scaled_damage(damage: int, potency: int) -> int:
+	return maxi(1, roundi(damage * potency / 100.0))
+
+
 ## Nearest living enemy to `from` by grid distance (ties broken by array
 ## order) — null only if every enemy is already dead, which shouldn't happen
 ## mid-battle since all_enemies_defeated() ends things first.

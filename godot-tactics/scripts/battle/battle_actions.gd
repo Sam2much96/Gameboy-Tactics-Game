@@ -32,15 +32,16 @@ func _init(
 	_magic_fx = magic_fx
 
 
-## Walks the player toward `cell`. Returns false when the click is already on
-## the player's cell or has no usable path; the caller leaves the turn in the
-## player's hands in that case.
-func move_player(cell: Vector2i) -> bool:
+## Walks the player toward `cell`, at most `max_steps` tiles (what is left
+## of its movement this turn). Returns the tiles walked: 0 when the click is
+## already on the player's cell or has no usable path, which leaves the turn
+## in the player's hands.
+func move_player(cell: Vector2i, max_steps: int) -> int:
 	var path: Array[Vector2i] = _grid.compute_path_for(
-		_player.grid_pos, cell, Combat.living_enemy_cells(_enemies), _player.stats.move_range
+		_player.grid_pos, cell, Combat.living_enemy_cells(_enemies), max_steps
 	)
 	if path.size() < 2:
-		return false
+		return 0
 
 	# A longer path is capped rather than rejected, so a committed click still
 	# moves the unit toward its destination. If the cap stopped it short of
@@ -57,21 +58,23 @@ func move_player(cell: Vector2i) -> bool:
 		# "MOVED FROM ... TO ..." rather than "PLAYER MOVED FROM ... TO ..."
 		# so the line fits the announcement box without wrapping.
 		_dialogue.announce("MOVED FROM %d,%d TO %d,%d" % [from.x, from.y, to.x, to.y])
-	return true
+	return path.size() - 1
 
 
-## Resolves ATTACK or MAGIC against the nearest living enemy. Returns false
-## without changing the turn when there is no target, the target is out of
-## range, or the player cannot afford a spell. Validation, state changes and
-## feedback are separate helpers so a change to one cannot disturb the others.
-func player_attack(is_magic: bool) -> bool:
+## Resolves ATTACK or MAGIC against the nearest living enemy, dealing
+## `potency` percent of the full damage (less after walking this turn; see
+## Combat.attack_potency()). Returns false without changing the turn when
+## there is no target, the target is out of range, or the player cannot
+## afford a spell. Validation, state changes and feedback are separate
+## helpers so a change to one cannot disturb the others.
+func player_attack(is_magic: bool, potency: int = 100) -> bool:
 	var target := Combat.nearest_enemy(_player.grid_pos, _enemies)
 	if target == null:
 		return false
 	if not _can_attack(target, is_magic):
 		return false
 
-	var damage := _resolve_attack(target, is_magic)
+	var damage := _resolve_attack(target, is_magic, potency)
 	await _play_attack_feedback(target, is_magic, damage)
 	return true
 
@@ -93,9 +96,9 @@ func _attack_range(is_magic: bool) -> int:
 
 
 ## Applies the state-changing part of the action: facing, weapon effect, MP
-## cost and damage. Returns the damage dealt so feedback can report it without
-## recomputing the combat rules.
-func _resolve_attack(target: EnemyUnit, is_magic: bool) -> int:
+## cost and damage (scaled to `potency` percent). Returns the damage dealt so
+## feedback can report it without recomputing the combat rules.
+func _resolve_attack(target: EnemyUnit, is_magic: bool, potency: int) -> int:
 	_player.face_towards(target.grid_pos)
 	# ATTACK swings the sword at the player; MAGIC bursts on the target.
 	if is_magic:
@@ -103,10 +106,11 @@ func _resolve_attack(target: EnemyUnit, is_magic: bool) -> int:
 	else:
 		_weapon_fx.play_swing(_player.position, _player.facing)
 
-	var damage: int = (
+	var damage: int = Combat.scaled_damage(
 		_player.stats.magic_damage
 		if is_magic
-		else Combat.physical_damage(_player.atk, target.def)
+		else Combat.physical_damage(_player.atk, target.def),
+		potency
 	)
 	if is_magic:
 		_player.mp -= _player.stats.magic_cost

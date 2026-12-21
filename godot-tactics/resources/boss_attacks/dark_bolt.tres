@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BossAttack" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/boss_attack.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+title = "DARK BOLT"
+min_range = 2
+max_range = 4
+power = -3
+pierce = true
+drain = 0.0
+cooldown = 1
+effect = 1

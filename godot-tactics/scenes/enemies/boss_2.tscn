@@ -3,6 +3,35 @@
 [ext_resource type="Texture2D" uid="uid://cb4g1xnuiyw31" path="res://character/Boss_2.png" id="1_tex"]
 [ext_resource type="Script" path="res://scripts/core/boss_unit.gd" id="2_script"]
 [ext_resource type="Resource" path="res://resources/boss2_stats.tres" id="3_stats"]
+[ext_resource type="Script" path="res://scripts/core/boss_phase.gd" id="4_phase"]
+[ext_resource type="Resource" path="res://resources/boss_attacks/claw.tres" id="5_claw"]
+[ext_resource type="Resource" path="res://resources/boss_attacks/dark_bolt.tres" id="6_bolt"]
+[ext_resource type="Resource" path="res://resources/boss_attacks/quake.tres" id="7_quake"]
+[ext_resource type="Resource" path="res://resources/boss_attacks/drain.tres" id="8_drain"]
+[ext_resource type="Script" path="res://scripts/core/boss_attack.gd" id="9_attack"]
+
+[sub_resource type="Resource" id="Phase_1"]
+script = ExtResource("4_phase")
+hp_percent = 100
+anim_frame_time = 0.4
+attacks = Array[ExtResource("9_attack")]([ExtResource("5_claw")])
+
+[sub_resource type="Resource" id="Phase_2"]
+script = ExtResource("4_phase")
+hp_percent = 66
+title = "STAGE 2: ENRAGED"
+atk_bonus = 1
+anim_frame_time = 0.25
+attacks = Array[ExtResource("9_attack")]([ExtResource("6_bolt"), ExtResource("5_claw")])
+
+[sub_resource type="Resource" id="Phase_3"]
+script = ExtResource("4_phase")
+hp_percent = 33
+title = "STAGE 3: FINAL FORM"
+atk_bonus = 2
+move_bonus = 1
+anim_frame_time = 0.15
+attacks = Array[ExtResource("9_attack")]([ExtResource("7_quake"), ExtResource("8_drain"), ExtResource("6_bolt"), ExtResource("5_claw")])
 
 [node name="Boss2" type="Sprite2D"]
 texture_filter = 1
@@ -10,3 +39,4 @@ texture = ExtResource("1_tex")
 hframes = 8
 script = ExtResource("2_script")
 stats = ExtResource("3_stats")
+phases = Array[ExtResource("4_phase")]([SubResource("Phase_1"), SubResource("Phase_2"), SubResource("Phase_3")])

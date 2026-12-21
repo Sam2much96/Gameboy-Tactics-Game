@@ -43,7 +43,7 @@ shows them.
 | Old waterfall (animated, no longer used by `Water_Map`) | (8,1) |
 | Lake water (animated) | (17,1) |
 | Cliffs and rock | (14,1) (16,1) (14,2) (15,2) (16,2) |
-| Dungeon walls (source 2, `Dungeon_tiles.png`) | every tile except the floors (1,1) (2,1) (1,2) (2,2) |
+| Dungeon walls, pillars and abyss (source 2, `Dungeon_tiles.png`) | every tile except the floors (1,1) (1,2) (2,2); the dotted dark tile (2,1) is the abyss around the platforms |
 
 Every other terrain tile is walkable: grass, sand, dunes, paths, stairs, the skeleton.
 (9,1) and (18,1) aren't tiles of their own: they're the second animation frames of the
@@ -135,8 +135,29 @@ runs, but that tile has no collision until you add it here.
   with its own enemies fights only those, starting on the cells they were placed on; the
   battle scene's default Enemy and Enemy2 are left out. A map without any keeps the defaults.
   The boss (`scripts/core/boss_unit.gd`) uses `character/Boss_2.png`: two sets of four
-  frames (down, left, up, right) that it switches between every 0.4 s. Its stats are in
-  `resources/boss2_stats.tres` (16 HP, 5 attack, 1 defence, moves 3).
+  frames (down, left, up, right) that it switches between, faster in each stage. Its base
+  stats are in `resources/boss2_stats.tres` (16 HP, 3 attack, 1 defence, moves 3).
+- **The boss fight's stages and attacks:** the boss fights in three stages, set as
+  **Phases** on `scenes/enemies/boss_2.tscn`. Each phase (`BossPhase`) starts once the boss's
+  HP falls to its **Hp Percent**, adds its attack/defence/move bonuses, and lists the attacks
+  it can use, best first. The attacks (`BossAttack`) are in `resources/boss_attacks/`:
+
+  | Stage | Starts at | Bonus | Attacks, best first |
+  |---|---|---|---|
+  | 1 | 16 HP | — | CLAW |
+  | 2: ENRAGED | 10 HP (66%) | +1 attack | DARK BOLT, CLAW |
+  | 3: FINAL FORM | 5 HP (33%) | +2 attack, +1 move | QUAKE, DRAIN, DARK BOLT, CLAW |
+
+  | Attack | Range | Damage | Notes |
+  |---|---|---|---|
+  | CLAW | 1 | attack − player's defence | sword swing |
+  | DARK BOLT | 2–4 | attack − 3, ignores defence | magic burst on the player; then rests 1 turn |
+  | QUAKE | 1–2 | attack − 2, ignores defence | rests 2 turns |
+  | DRAIN | 1–3 | attack − 1 − player's defence | heals the boss half the damage; rests 1 turn |
+
+  Each boss turn it uses the first attack of its stage that reaches the player and isn't
+  resting. If none does, it walks toward the player and tries again. A new stage and each
+  attack are announced in the dialogue box.
 - **How close the camera zooms on a map:** select the map's root node and, in the
   Inspector, use **Add Metadata** to add `view_cells` as a `Vector2`. It sets the columns
   and rows to keep on screen, and smaller numbers zoom in closer. A map without it uses

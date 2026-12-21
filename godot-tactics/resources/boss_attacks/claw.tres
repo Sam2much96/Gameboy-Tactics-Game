@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BossAttack" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/boss_attack.gd" id="1_attack"]
+
+[resource]
+script = ExtResource("1_attack")
+title = "CLAW"
+min_range = 1
+max_range = 1
+power = 0
+pierce = false
+drain = 0.0
+cooldown = 0
+effect = 0

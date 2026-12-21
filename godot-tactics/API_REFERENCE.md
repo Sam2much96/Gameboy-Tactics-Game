@@ -31,6 +31,8 @@ RefCounted
 
 Resource
 ├─ UnitStats                      scripts/core/unit_stats.gd
+├─ BossPhase                      scripts/core/boss_phase.gd
+├─ BossAttack                     scripts/core/boss_attack.gd
 ├─ UIPalette                      scripts/core/ui_palette.gd
 └─ ScenePaths                     scripts/core/scene_paths.gd
 
@@ -38,6 +40,7 @@ Sprite2D
 ├─ Unit                           scripts/core/unit.gd
 │  ├─ PlayerUnit                  scripts/core/player_unit.gd
 │  └─ EnemyUnit                   scripts/core/enemy_unit.gd
+│     └─ BossUnit                 scripts/core/boss_unit.gd
 ├─ WeaponFx                       scripts/core/weapon_fx.gd
 └─ (scripts/title/title_screen_pointer.gd — no class_name)
 
@@ -78,6 +81,8 @@ Plain data resource, no methods. Backs `resources/player_stats.tres`,
 | `def` | int | 2 |
 | `max_mp` | int | 0 |
 | `move_range` | int | 4 |
+| `move_attack_penalty` | int | 10 (percent of damage lost per tile walked earlier that turn) |
+| `min_attack_potency` | int | 50 (least percent of damage kept) |
 | `attack_range` | int | 1 |
 | `magic_range` | int | 2 |
 | `magic_cost` | int | 3 |
@@ -141,6 +146,8 @@ Static helpers with no node/scene references, shared by `BattleActions`,
 |---|---|---|---|
 | `distance(a, b)` | `Vector2i, Vector2i` | `int` | Manhattan distance between two grid cells. |
 | `physical_damage(attack, defence)` | `int, int` | `int` | Damage from a basic physical hit (`max(1, attack - defence)`); shared by the player's ATTACK and enemy retaliation. |
+| `attack_potency(steps_moved, penalty, min_potency)` | `int, int, int` | `int` | Percent of full damage kept after walking `steps_moved` tiles this turn: `max(min_potency, 100 - steps_moved * penalty)`. Used for the player, enemies and the boss. |
+| `scaled_damage(damage, potency)` | `int, int` | `int` | `damage` at `potency` percent, rounded, never below 1. |
 | `nearest_enemy(from, enemies)` | `Vector2i, Array[EnemyUnit]` | `EnemyUnit?` | Nearest living enemy by Manhattan distance, ties broken by array order; `null` if none alive. |
 | `living_enemy_cells(enemies, excluding=null)` | `Array[EnemyUnit], EnemyUnit?` | `Array[Vector2i]` | Every living enemy's `grid_pos`, optionally leaving one out (used when that one is the enemy currently pathing). |
 | `all_enemies_defeated(enemies)` | `Array[EnemyUnit]` | `bool` | True iff every enemy in the array is dead. |
@@ -279,8 +286,9 @@ from `SlidingPanel`.
 | `_fallback_panel_height()` | — | `float` | Supplies this panel's fallback height to `SlidingPanel._panel_height()`. |
 | `_on_slide_in_finished()` | — | void | Grabs focus on the first button once the panel has arrived. |
 | `update_stats(player)` | `Unit` | void | Refreshes the HP/ATK/DEF/MP labels. |
-| `_on_option_pressed(index)` | `int` | void | Announces the button's own text, flashes it, and emits `action_chosen(ACTIONS[index])`. |
-| `_input(event)` | `InputEvent` | void | Handles `InputActions.MENU_TOGGLE` (Tab), consuming the event so focus-cycling does not also see it. |
+| `_on_option_pressed(index)` | `int` | void | Ignored unless the panel is fully open (not hidden or sliding). Announces the button's own text, flashes it, and emits `action_chosen(ACTIONS[index])`. |
+| `_input(event)` | `InputEvent` | void | Handles `InputActions.MENU_TOGGLE` (Tab), consuming the event so focus-cycling does not also see it. A left mouse double-click shows the panel when it is closed (consumed so the grid does not take it as a cell click); it never hides it. |
+| `_is_double_click(event)` | `InputEvent` | `bool` | True for a left-button `InputEventMouseButton` press with `double_click` set. |
 
 **Porting note:** `opened`/`closed`/`action_chosen` are the entire contract
 `BattleManager` depends on — a port's equivalent widget needs those three
@@ -382,17 +390,19 @@ the narrative.
 `scene_paths.tres`), references to `grid_map`, `player`, `weapon_fx`, `ui_panel`, `dialogue`,
 `enemies: Array[EnemyUnit]`, `_fade: FadeOverlay`, `_actions: BattleActions`,
 `_enemy_ai: EnemyAI`, `_outcome: BattleOutcome`, `state: TurnState`,
-`_has_moved: bool` (true once the player's move has landed this turn), `_has_attacked: bool` (true from the moment the player's ATTACK/MAGIC starts until the next player turn).
+`_moves_left: int` (tiles the player can still walk this turn; starts at `stats.move_range`), `_steps_moved: int` (tiles walked this turn, which weaken this turn's ATTACK/MAGIC), `_has_attacked: bool` (true from the moment the player's ATTACK/MAGIC starts until the next player turn).
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
 | `_ready()` **(async)** | — | void | Uses `BattleSetup` to discover enemies and resolve start cells; creates and snaps `FadeOverlay` opaque; builds `BattleActions`, `EnemyAI` and `BattleOutcome`; wires `grid_map`/`ui_panel` signals; fades in. |
 | `_on_panel_opened()` | — | void | Refreshes stat display, disables grid input. |
 | `_on_panel_closed()` | — | void | Re-enables grid input. |
-| `_on_confirm_pressed(cell)` **(async)** | `Vector2i` | void | **Move step.** Ignored outside `PLAYER_TURN`, while the panel is open, or once `_has_moved` is set. Delegates to `BattleActions.move_player()`; on success sets `_has_moved` and opens `ui_panel`, on failure leaves the turn in `PLAYER_TURN`. |
+| `_on_confirm_pressed(cell)` **(async)** | `Vector2i` | void | **Move step.** Ignored outside `PLAYER_TURN`, while the panel is open, or once `_moves_left` is 0. Delegates to `BattleActions.move_player(cell, _moves_left)` and spends the tiles walked. With movement left it announces e.g. `MOVES 2 ATK POWER 80%` and leaves the grid clickable; once movement runs out it opens `ui_panel`. |
+| `_attack_potency()` | — | `int` | `Combat.attack_potency()` for `_steps_moved` and the player's stats. |
+| `_start_player_turn()` | — | void | Gives the player its full `move_range` again and clears `_steps_moved`. Called in `_ready()` and after each enemy turn. |
 | `_on_action_chosen(action)` **(async)** | `String` | void | If ATTACK/MAGIC is pressed while `_has_attacked` is set, announces `ATTACK_AGAIN_WARNING` ("ONE ATTACK PER TURN") and does nothing else. Otherwise dispatches `UIPanel.action_chosen` against `MenuCommands.ATTACK` / `MAGIC` / `END_TURN` → `_handle_player_attack(false)` / `_handle_player_attack(true)` / (close panel + `_start_enemy_turn()`). |
-| `_handle_player_attack(is_magic)` **(async)** | `bool` | void | Sets `BUSY`, delegates to `BattleActions.player_attack()`, restores `PLAYER_TURN` on failure, ends the battle on victory, or starts the enemy turn. |
-| `_start_enemy_turn()` **(async)** | — | void | Sets `ENEMY_TURN`, delegates to `EnemyAI.run_turn()`, ends the battle on player death, otherwise clears `_has_moved` and `_has_attacked` and returns to `PLAYER_TURN`. |
+| `_handle_player_attack(is_magic)` **(async)** | `bool` | void | Sets `BUSY`, delegates to `BattleActions.player_attack(is_magic, _attack_potency())`, restores `PLAYER_TURN` on failure, ends the battle on victory, or starts the enemy turn. |
+| `_start_enemy_turn()` **(async)** | — | void | Sets `ENEMY_TURN`, delegates to `EnemyAI.run_turn()`, ends the battle on player death, announces `ENEMY_TURN_TEXT` ("ENEMY TURN") first; otherwise clears `_has_attacked`, calls `_start_player_turn()`, returns to `PLAYER_TURN` and announces `PLAYER_TURN_TEXT` ("YOUR TURN"). |
 | `_end_battle(message, defeated=null)` **(async)** | `String, Unit?` | void | Sets `GAME_OVER` and delegates presentation/transition to `BattleOutcome.finish()`. |
 
 ### 11a. `BattleSetup extends RefCounted`
@@ -416,19 +426,47 @@ feedback. Constructed with the battle's `PlayerUnit`, enemies, grid, UI panel,
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `move_player(cell)` **(async)** | `Vector2i` | `bool` | Computes a path with living enemies as blockers and capped at `player.stats.move_range`, walks it, announces a truncated move, and returns whether the unit moved. |
-| `player_attack(is_magic)` **(async)** | `bool` | `bool` | Auto-targets the nearest living enemy. Validates MP/range and announces failures without changing the turn. On success: faces target, plays the physical swing effect, applies damage, plays the attack animation, refreshes stats, closes the panel, announces the hit/kill, and plays the target's defeat animation. |
+| `move_player(cell, max_steps)` **(async)** | `Vector2i, int` | `int` | Computes a path with living enemies as blockers and capped at `max_steps` (the movement left this turn), walks it, announces a truncated move, and returns the tiles walked (0 when it did not move). |
+| `player_attack(is_magic, potency = 100)` **(async)** | `bool, int` | `bool` | Auto-targets the nearest living enemy and deals `potency` percent of the full damage (`Combat.scaled_damage()`). Validates MP/range and announces failures without changing the turn. On success: faces target, plays the physical swing effect, applies damage, plays the attack animation, refreshes stats, closes the panel, announces the hit/kill, and plays the target's defeat animation. |
 
 ### 11c. `EnemyAI extends RefCounted`
 
-Enemy-turn behavior. Constructed with the enemies, player, grid and
-`WeaponFx`.
+Enemy-turn behavior. Constructed with the enemies, player, grid,
+`WeaponFx`, `MagicFx` and the `DialogueUI` (for boss announcements).
 
-**Fields:** `ENEMY_TURN_DELAY`.
+**Fields:** `ENEMY_TURN_DELAY`, `BOSS_PAUSE` (seconds after a boss stage change or attack).
 
 | Method | Params | Returns | Description |
 |---|---|---|---|
-| `run_turn()` **(async)** | — | void | Waits `ENEMY_TURN_DELAY`, then each living enemy paths adjacent to the player (blocked by other enemies + the player, capped at that enemy's `stats.move_range`) and attacks within its `stats.attack_range`. Stops early if the player dies. |
+| `run_turn()` **(async)** | — | void | Waits `ENEMY_TURN_DELAY`, then each living enemy paths adjacent to the player (blocked by other enemies + the player, capped at that enemy's `stats.move_range`) and attacks within its `stats.attack_range`, its damage scaled by `_potency()` for the tiles it just walked. A `BossUnit` plays `_boss_turn()` instead. Stops early if the player dies. |
+| `_walk_toward_player(enemy, steps)` **(async)** | `EnemyUnit, int` | `int` | Walks up to `steps` cells toward a free cell next to the player; returns the tiles walked. |
+| `_potency(enemy, walked)` | `EnemyUnit, int` | `int` | `Combat.attack_potency()` for the enemy's stats, the same rule as the player's. |
+| `_boss_turn(boss)` **(async)** | `BossUnit` | void | `update_phase()`; on a new stage announces its title and flashes the boss. Counts down attack rests, then uses `choose_attack()` for the current distance; with none, walks `move_range()` toward the player and tries again. |
+| `_boss_attack(boss, attack, potency)` **(async)** | `BossUnit, BossAttack, int` | void | Faces the player, plays the swing or magic burst, deals `attack.damage()` scaled to `potency` (less after walking), heals the boss by `drain` of it, starts the attack's rest, and announces e.g. `DARK BOLT 1 DMG` / `DRAIN 2 DMG +1 HP`. |
+
+### 11c-2. `BossUnit extends EnemyUnit`, `BossPhase`, `BossAttack extends Resource`
+
+`BossUnit` (scripts/core/boss_unit.gd) animates the two frame sets of its sheet
+and fights in stages. **Exports:** `phases: Array[BossPhase]`. **Fields:**
+`phase_index`.
+
+| Method | Returns | Description |
+|---|---|---|
+| `current_phase()` | `BossPhase` | The current stage (null with no phases). |
+| `move_range()` | `int` | `stats.move_range` + the stage's `move_bonus`. |
+| `update_phase()` | `bool` | Moves to the latest stage whose `hp_percent` the HP has reached and applies its ATK/DEF bonuses; true when the stage changed. |
+| `tick_cooldowns()` | void | Counts down each attack's rest; once per boss turn. |
+| `choose_attack(distance)` | `BossAttack` | First attack of the stage in range and not resting, or null. |
+| `used_attack(attack)` | void | Starts the attack's rest (`cooldown` turns). |
+| `heal(amount)` | void | Adds HP, capped at `max_hp`. |
+| `play_phase_change()` **(async)** | void | Flickers the sprite, ending visible. |
+
+`BossPhase` exports `hp_percent`, `title`, `atk_bonus`, `def_bonus`,
+`move_bonus`, `anim_frame_time` and `attacks: Array[BossAttack]` (best first).
+`BossAttack` exports `title`, `min_range`, `max_range`, `power`, `pierce`,
+`drain`, `cooldown` and `effect` (`SWING` or `BURST`); `in_range(distance)`
+and `damage(boss_atk, defence)` (= `max(1, boss_atk + power − defence)`,
+without the defence when `pierce`).
 
 ### 11d. `BattleOutcome extends RefCounted`
 

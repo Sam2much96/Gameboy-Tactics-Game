@@ -24,6 +24,7 @@ Files are grouped by responsibility so related code sits together:
 | Directory | Contents |
 |---|---|
 | `scripts/core/` | Grid, units and the shared helpers every scene uses (`TacticsGrid`, `Unit`/`PlayerUnit`/`EnemyUnit`, `UnitStats`, `UIPalette`, `ScenePaths`, `WeaponFx`, `InputActions`, `MenuCommands`) |
+| `UI/WriterUI.tscn` + `scripts/ui/writer_ui.gd` | Name entry screen: a hand pointer (added by the script) points at the focused key, arrow keys/mouse move it, Enter/click types the key and Backspace deletes; the label shows the text, kept in the exported `text` and sent to `receivers` and the `text_changed`/`text_submitted` signals |
 | `scripts/battle/` | The battle scene's turn loop and its helpers (`BattleManager`, `BattleSetup`, `BattleActions`, `EnemyAI`, `BattleOutcome`, `Combat`) |
 | `scripts/camera/` | World cameras (`BattleCamera`, which frames the whole board) |
 | `scripts/ui/` | The shared WindowLayer panel bases and their concrete panels (`WindowPanel`, `SlidingPanel`, `UIPanel`, `DialogueUI`), plus the fade and result overlays |
@@ -164,7 +165,13 @@ to `TacticsGrid.load_map()`, which paints it with its top-left cell moved to
 can carry its own enemies as `EnemyUnit` children (`Dungeon_Map` holds the
 `BossUnit` from `scenes/enemies/boss_2.tscn`); `load_map()` hands them over in
 `map_enemies`, and `BattleManager._use_map_enemies()` fights only those in
-place of the scene's default Enemy/Enemy2; cells a map
+place of the scene's default Enemy/Enemy2. The boss fights in stages:
+`BossUnit.phases` (BossPhase resources on `boss_2.tscn`) raise its stats and
+swap its attacks (BossAttack resources in `resources/boss_attacks/`) as its HP
+drops, and `EnemyAI._boss_turn()` plays its turn: announce a new stage, then
+use the first attack of the stage that reaches the player, walking closer
+when none does. `Dungeon_Map` is three platforms over an abyss joined by
+cobblestone bridges, with stone pillars in the way; cells a map
 leaves empty are not walkable, and neither are tiles with a collision polygon
 on physics layer 0 of `resources/terrain_tileset.tres` — the one TileSet the
 battle grid and every map share. Which tiles block (water, cliffs, hedges, tree
@@ -265,7 +272,8 @@ tiles would render at native size next to the zoomed-in grid and look tiny.
 The slide then reads its own painted size back via
 `SlidingPanel._panel_height()` / `WindowPanel._painted_height()`
 (`get_used_rect().size * tile_set.tile_size`, scaled by the applied `scale.y`) so the distance always
-matches whatever's actually drawn, and `menu_toggle` slides the whole node
+matches whatever's actually drawn, and `menu_toggle` (or a left mouse
+double-click, which only shows it) slides the whole node
 — tiles and buttons together — between shown/hidden positions with a
 `Tween`, mirroring `UI_ANIM_SHOWING`/`HIDING` as a plain slide rather than
 GB's row-by-row reveal.
@@ -542,11 +550,20 @@ picked up automatically, however many there are.
   open; now that they're merged into one, it's back to a direct set.)
 - `_on_confirm_pressed()` is the "move" half of a turn and delegates the
   actual move to `BattleActions.move_player()`, which computes a path with
-  `TacticsGrid.compute_path_for(player.grid_pos, cell, Combat.living_enemy_cells(enemies), player.stats.move_range)`
+  `TacticsGrid.compute_path_for(player.grid_pos, cell, Combat.living_enemy_cells(enemies), _moves_left)`
   — every living enemy's cell blocks the player's path, not just one — shows
-  it, walks it, clears it. A successful move sets `_has_moved`, so closing
-  the panel and clicking another cell cannot move the unit a second time;
-  `_start_enemy_turn()` clears it when the next player turn begins. Attacks
+  it, walks it, clears it. Each turn the player has `move_range` tiles
+  (`_moves_left`) to split over as many moves as it likes: each move spends
+  the tiles walked, announces what is left (`MOVES 2 ATK POWER 80%`), and the
+  panel opens by itself once movement runs out. Only one ATTACK or MAGIC
+  is allowed per turn, and it ends the turn; "ENEMY TURN" and "YOUR TURN" are
+  announced as the turns change so the next turn is clearly a new one. Each
+  enemy also attacks at most once in the enemies' turn. Walking weakens the attack
+  that follows: `Combat.attack_potency()` takes `move_attack_penalty` percent
+  (10) off per tile walked that turn, down to `min_attack_potency` (50), for
+  the player's ATTACK/MAGIC and, in `EnemyAI`, for every enemy's and the
+  boss's attacks too. `_start_player_turn()` refills the movement when the
+  next player turn begins. Attacks
   work the same way with `_has_attacked`: pressing ATTACK or MAGIC again before
   the next player turn shows "ONE ATTACK PER TURN" in the dialogue box. This is the
   Godot-side equivalent of GB's A-button path/highlight/walk sequence in

@@ -35,6 +35,9 @@ extends SlidingPanel
 # Tab, instead of cycling away as it would if this used _unhandled_input.)
 
 # Tab toggles this panel; see _input() below for why it claims the key there.
+# Double-clicking the left mouse button anywhere also shows it (it does not
+# hide it: close it with Tab or a button, so double-clicking a button in the
+# open panel still just presses that button).
 
 signal action_chosen(action: String)
 
@@ -101,7 +104,9 @@ func update_stats(player: Unit) -> void:
 	_mp_label.text = "MP %d-%d" % [player.mp, player.max_mp]
 
 func _on_option_pressed(index: int) -> void:
-	if _sliding:
+	# Only a fully shown panel takes a choice, so nothing can be picked while
+	# it slides away after an attack or while it is hidden.
+	if _sliding or not is_open:
 		return
 	var button := _buttons[index]
 	_dialogue.announce(button.text)
@@ -116,9 +121,26 @@ func _flash_button(button: Button) -> void:
 func _input(event: InputEvent) -> void:
 	if _sliding:
 		return
+	if _is_double_click(event):
+		if not is_open:
+			# Claimed so the grid does not also take the second click as a
+			# click on a cell.
+			get_viewport().set_input_as_handled()
+			_slide_in()
+		return
 	if event.is_action_pressed(InputActions.MENU_TOGGLE):
 		get_viewport().set_input_as_handled()
 		if is_open:
 			_slide_out()
 		else:
 			_slide_in()
+
+
+func _is_double_click(event: InputEvent) -> bool:
+	var click := event as InputEventMouseButton
+	return (
+		click != null
+		and click.pressed
+		and click.double_click
+		and click.button_index == MOUSE_BUTTON_LEFT
+	)
