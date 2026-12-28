@@ -3,7 +3,7 @@
 #include <gb/gb.h>
 #include <gbdk/font.h>
 #include "battle.h"
-#include "../music.h"
+#include "../sounds/Sounds.h"
 #include "../fade.h"
 #include "../grid/grid.h"
 #include "../UI/ui_text.h"
@@ -605,6 +605,7 @@ void run_battle(void) BANKED
         /* Clear all 40 sprites left over from the last round's end screen;
            load_scene() places the ones this round uses. */
         for (idx = 0u; idx < 40u; idx++) move_sprite(idx, 0u, 0u);
+        music_next();   /* a new scene: the next song in the playlist */
         load_scene();
         state       = PLAYER_TURN;
         battle_over = 0u;

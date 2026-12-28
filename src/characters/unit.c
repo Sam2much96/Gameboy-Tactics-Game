@@ -3,6 +3,7 @@
 #include "unit.h"
 #include "../grid/grid.h"      /* CELL_PX_X/Y, grid_oam_pos */
 #include "../UI/ui_text.h"     /* PLAYER/ENEMY/BOSS_TILE_BASE */
+#include "../sounds/sfx.h"     /* sfx_hit */
 
 #include "player.c"            /* Player[] tile data */
 #include "Enemy1.h"
@@ -158,5 +159,6 @@ uint8_t unit_is_alive(const Unit *u)
 
 void unit_take_damage(Unit *u, uint8_t amount)
 {
+    sfx_hit();   /* every hit on a player or an enemy (sounds/sfx.h) */
     u->hp = (amount >= u->hp) ? 0u : (uint8_t)(u->hp - amount);
 }

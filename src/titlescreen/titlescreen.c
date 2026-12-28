@@ -1,7 +1,7 @@
 #include <gb/gb.h>
 #include "titlescreen.h"
 #include "../UI/ui_pointer.h"
-#include "../gbt_player.h"
+#include "../sounds/Sounds.h"
 
 #include "titlescreen_data.c"
 #include "titlescreen_map.c"
@@ -108,7 +108,7 @@ TitleResult run_titlescreen(void)
     while (1)
     {
         wait_vbl_done();
-        gbt_update();
+        music_update();
 
         uint8_t keys = joypad();
 

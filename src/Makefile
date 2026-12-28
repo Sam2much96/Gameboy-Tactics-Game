@@ -7,7 +7,8 @@ else
     GBDK_HOME ?= /opt/gbdk
 endif
 
-# mod2gbt converts the song (video_demo.mod) into output.c.
+# mod2gbt converts each song in sounds/ (sounds/<name>.mod) into
+# sounds/<name>_gbt.c, the song song_<name>_Data in ROM bank 2.
 ifeq ($(UNAME_S)-$(UNAME_M),Darwin-arm64)
     MOD2GBT = ./mod2gbt.mac-arm64
 else ifeq ($(UNAME_S)-$(UNAME_M),Linux-x86_64)
@@ -55,7 +56,15 @@ ifeq ($(strip $(MAP_SEQ)),)
     $(error Maps/order.txt lists no maps)
 endif
 
-OBJS = main.o fade.o music.o tileset.o levels/level1.o \
+# The music: every .mod in sounds/.  sounds/Sounds.c lists the playlist.
+SONG_MODS := $(sort $(wildcard sounds/*.mod))
+SONG_NAMES := $(notdir $(basename $(SONG_MODS)))
+SONG_SRCS := $(SONG_NAMES:%=sounds/%_gbt.c)
+SONG_OBJS := $(SONG_SRCS:.c=.o)
+SONG_BANK := 2
+
+OBJS = main.o fade.o tileset.o levels/level1.o \
+       sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
        UI/battle_menu.o UI/dialogue.o \
        pathfinding/astar.o grid/grid.o \
@@ -66,8 +75,7 @@ OBJS = main.o fade.o music.o tileset.o levels/level1.o \
        battle/battle.o \
        Art/defeated_screen.o Art/Defeated_illustration_final.o \
        titlescreen/titlescreen.o \
-       gbt_player.o gbt_player_bank1.o \
-       output.o
+       gbt_player.o gbt_player_bank1.o
 
 all: $(TARGET)
 
@@ -80,10 +88,11 @@ $(TARGET): $(OBJS)
 %.o: %.s
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-main.o: main.c gbt_player.h fade.h battle/battle.h \
+main.o: main.c sounds/Sounds.h fade.h battle/battle.h \
             titlescreen/titlescreen.h
 fade.o: fade.c fade.h
-music.o: music.c music.h gbt_player.h
+sounds/Sounds.o: sounds/Sounds.c sounds/Sounds.h sounds/sfx.h gbt_player.h
+sounds/sfx.o: sounds/sfx.c sounds/sfx.h gbt_player.h
 tileset.o: tileset.c tileset.h
 levels/level1.o: levels/level1.c levels/level1.h
 UI/UI.o: UI/UI.c UI/UI.h
@@ -167,14 +176,15 @@ characters/unit.o: characters/unit.c characters/unit.h \
                        characters/player_anim.h characters/unit_stats.h \
                        characters/player.c characters/Enemy1.c \
                        characters/Enemy1.h characters/boss_1.c \
-                       characters/boss_1.h grid/grid.h UI/ui_text.h
+                       characters/boss_1.h grid/grid.h UI/ui_text.h \
+                       sounds/sfx.h
 characters/unit_stats.o: characters/unit_stats.c characters/unit_stats.h
 characters/player_anim.o: characters/player_anim.c \
                               characters/player_anim.h UI/ui_text.h
 weapons/weapon_fx.o: weapons/weapon_fx.c weapons/weapon_fx.h \
                          weapons/weapons.c weapons/weapons.h \
                          UI/ui_text.h characters/player_anim.h
-battle/battle.o: battle/battle.c battle/battle.h music.h \
+battle/battle.o: battle/battle.c battle/battle.h sounds/Sounds.h \
                      fade.h tileset.h grid/grid.h \
                      pathfinding/astar.h UI/ui_text.h \
                      UI/battle_menu.h UI/dialogue.h \
@@ -182,7 +192,7 @@ battle/battle.o: battle/battle.c battle/battle.h music.h \
                      characters/player_anim.h weapons/weapon_fx.h \
                      Art/defeated_screen.h Maps/maps.h
 Art/defeated_screen.o: Art/defeated_screen.c Art/defeated_screen.h \
-                           Art/Defeated_illustration_final.h fade.h music.h
+                           Art/Defeated_illustration_final.h fade.h sounds/Sounds.h
 Art/Defeated_illustration_final.o: Art/Defeated_illustration_final.c \
                                        Art/Defeated_illustration_final.h
 titlescreen/titlescreen.o: titlescreen/titlescreen.c \
@@ -193,18 +203,22 @@ titlescreen/titlescreen.o: titlescreen/titlescreen.c \
                                gbt_player.h
 gbt_player.o: gbt_player.s
 gbt_player_bank1.o: gbt_player_bank1.s
-output.o: output.c
-
-output.c: video_demo.mod
+# mod2gbt always writes output.c in the current folder, so convert each song
+# in a folder of its own and rename the result.
+sounds/%_gbt.c: sounds/%.mod
 	@test -n "$(MOD2GBT)" || { echo "error: no mod2gbt binary bundled for $(UNAME_S)-$(UNAME_M); build it from https://github.com/AntonioND/gbt-player (gb/legacy_gbdk/mod2gbt)" >&2; exit 1; }
 	chmod +x $(MOD2GBT)
-	$(MOD2GBT) video_demo.mod song 2
+	rm -rf sounds/.mod2gbt_$* && mkdir -p sounds/.mod2gbt_$*
+	cd sounds/.mod2gbt_$* && $(abspath $(MOD2GBT)) ../$*.mod song_$* $(SONG_BANK) > /dev/null
+	mv sounds/.mod2gbt_$*/output.c $@
+	rm -rf sounds/.mod2gbt_$*
 
 .PHONY: all clean FORCE
 
 clean:
 	rm -f $(TARGET) my_game.ihx my_game.map my_game.noi my_game.sym Maps/map_list.h
 	rm -f output.c output.h output.o output.lst output.sym output.asm
+	rm -f sounds/*_gbt.c
 	find . -type f \( -name '*.o' -o -name '*.lst' -o -name '*.sym' -o -name '*.asm' \) -delete
 	find . -type f -name '*.map' -delete
 

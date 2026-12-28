@@ -8,6 +8,8 @@
 /my_game.sym
 /output.*
 /Maps/map_list.h
+/sounds/*_gbt.c
+/sounds/.mod2gbt_*/
 *.o
 *.asm
 *.lst

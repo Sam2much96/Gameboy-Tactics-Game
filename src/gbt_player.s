@@ -36,6 +36,7 @@
 
 ;-------------------------------------------------------------------------------
 
+_gbt_playing:: ; also read from C (sounds/Sounds.c) to see a song has ended
 gbt_playing::
 	.ds	1
 
@@ -293,7 +294,11 @@ _gbt_play::
 	ld	(gbt_playing),a
 
 	pop	bc
-	ret
+	; GBDK-2020 (sdcccall 1): the callee removes its stack arguments, here
+	; the one-byte speed, so the caller's stack is balanced on return.
+	pop	hl		; return address
+	inc	sp		; drop speed
+	jp	(hl)
 
 ;-------------------------------------------------------------------------------
 
@@ -343,8 +348,7 @@ _gbt_stop::
 ;-------------------------------------------------------------------------------
 
 _gbt_enable_channels::
-	lda	hl,2(sp)
-	ld	a,(hl)
+	; GBDK-2020: single uint8_t arg in A
 	ld	(gbt_channels_enabled),a
 	ret
 

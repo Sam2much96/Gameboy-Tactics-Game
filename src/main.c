@@ -1,6 +1,6 @@
 #include <gb/gb.h>
 #include <gbdk/platform.h>
-#include "gbt_player.h"
+#include "sounds/Sounds.h"
 #include "fade.h"
 #include "battle/battle.h"
 
@@ -17,9 +17,6 @@ To do
 (6) add in player character metasprite
 (6) make gameplay 16 px dimensions, not 8 px   — done: grid/grid.h
 */
-
-// load music
-extern const unsigned char *song_Data[];
 
 /* Where everything that used to live here went (Godot file in brackets):
      grid, cursor, path highlight  → grid/grid.c            (tile_map.gd)
@@ -46,8 +43,6 @@ void main(void)
 {
     DISPLAY_OFF;
     disable_interrupts();
-    gbt_play(song_Data, 2, 7);
-    gbt_loop(1);
     set_interrupts(VBL_IFLAG);
     enable_interrupts();
 
@@ -55,6 +50,9 @@ void main(void)
     {
         /* Only returns on START or CONTINUE; MULTIPLAYER loops inside the titlescreen.
            Future: inspect return value to distinguish START vs CONTINUE (load save). */
+        /* Each scene (the title, each battle round, the end screen) starts
+           the next song in the playlist (sounds/Sounds.c). */
+        music_next();
         run_titlescreen();
         fadeout();         /* fade to white before reloading VRAM for the game */
 

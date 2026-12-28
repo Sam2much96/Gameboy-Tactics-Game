@@ -4,7 +4,7 @@
 #include "defeated_screen.h"
 #include "Defeated_illustration_final.h"
 #include "../fade.h"
-#include "../music.h"
+#include "../sounds/Sounds.h"
 
 /* The DMG runs at ~59.7 frames per second. */
 #define FRAMES_PER_SECOND 60u
@@ -17,6 +17,7 @@ void show_defeated_screen(void) BANKED
     /* The battle has already faded to white (BGP = 0xFF), so loading VRAM
        with the display off doesn't flash anything. */
     DISPLAY_OFF;
+    music_next();   /* a new scene: the next song in the playlist */
     HIDE_SPRITES;
     HIDE_WIN;
     move_bkg(0u, 0u);
