@@ -54,7 +54,23 @@ typedef struct {
 /* In WRAM, so it can be inspected and changed in an emulator (see above). */
 extern NoiseSfx hit_sfx;
 
-/* Play a noise sound effect / the hit sound. */
+/* ── Ambient sounds ──
+   A map can have a background sound on the noise channel (its atlas's
+   `ambient`, Maps/maps.h), e.g. the waterfall's rushing water
+   (Maps/waterfall_tiles/waterfall_sfx.h).  It restarts `sound` every
+   `period` frames and keeps channel 4 from the music for `sound.frames`
+   frames each time: frames >= period gives a sound that never stops (the
+   song's drums are silent on that map); a smaller `frames` lets the drums
+   back in between.  A hit interrupts it and it picks up again afterwards. */
+typedef struct {
+    NoiseSfx sound;
+    uint8_t  period;
+} AmbientSfx;
+
+/* Start an ambient sound, or stop it with 0. */
+void sfx_set_ambient(const AmbientSfx *ambient);
+
+/* Play a one-off noise sound effect / the hit sound. */
 void sfx_play_noise(const NoiseSfx *sfx);
 void sfx_hit(void);
 

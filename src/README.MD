@@ -20,3 +20,13 @@ and a second NR43 value it drops to) are the `HIT_SFX_*` defines in
 `sounds/sfx.h`, which also explains each register's bits. The same values
 are in WRAM as `hit_sfx` (address: `_hit_sfx` in `my_game.noi`), so they can
 be watched and changed in mGBA's Tools > Memory viewer while the game runs.
+
+## Map sounds
+
+A map can have a background sound on the noise channel (`ambient` in its
+atlas, `Maps/maps.h`). The waterfall map has one: rushing water,
+`waterfall_sfx` in `Maps/waterfall_tiles/waterfall_sfx.h`, whose
+`WATERFALL_SFX_*` defines set its registers, and which is also in WRAM
+(`_waterfall_sfx` in `my_game.noi`) to change while the game runs. It holds
+the noise channel the whole round, so the song's drums are silent on that
+map; a hit interrupts it, and it stops when the round ends.

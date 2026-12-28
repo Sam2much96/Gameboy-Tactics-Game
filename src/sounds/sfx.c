@@ -1,5 +1,5 @@
 /* Noise-channel sound effects.  See sfx.h for the registers and how to
-   change the hit sound.  Lives in bank 0, so any bank can call it. */
+   change the sounds.  Lives in bank 0, so any bank can call it. */
 
 #include <gb/gb.h>
 #include <gb/hardware.h>
@@ -11,15 +11,18 @@ NoiseSfx hit_sfx = {
     HIT_SFX_FRAMES, HIT_SFX_TAIL_FRAME, HIT_SFX_TAIL_NR43,
 };
 
-static const NoiseSfx *playing;   /* the effect on channel 4, or 0 */
-static uint8_t elapsed;
-
+#define MUSIC_WITHOUT_CH4  (GBT_CHAN_1 | GBT_CHAN_2 | GBT_CHAN_3)
 #define ALL_MUSIC_CHANNELS (GBT_CHAN_1 | GBT_CHAN_2 | GBT_CHAN_3 | GBT_CHAN_4)
 
-void sfx_play_noise(const NoiseSfx *sfx)
+static const NoiseSfx   *oneshot;     /* a hit, playing now, or 0 */
+static uint8_t           one_elapsed;
+static const AmbientSfx *ambient;     /* the map's background sound, or 0 */
+static uint8_t           amb_elapsed; /* frames into its period; 0 = start */
+
+/* Take channel 4 from the music and start `sfx` on it. */
+static void trigger(const NoiseSfx *sfx)
 {
-    /* Keep the music off channel 4 while the effect plays. */
-    gbt_enable_channels(GBT_CHAN_1 | GBT_CHAN_2 | GBT_CHAN_3);
+    gbt_enable_channels(MUSIC_WITHOUT_CH4);
 
     if (!(NR52_REG & 0x80u)) {        /* sound is off: no song playing */
         NR52_REG = 0x80u;
@@ -31,9 +34,21 @@ void sfx_play_noise(const NoiseSfx *sfx)
     NR42_REG = sfx->nr42;
     NR43_REG = sfx->nr43;
     NR44_REG = sfx->nr44;
+}
 
-    playing = sfx;
-    elapsed = 0u;
+/* Silence channel 4 and give it back to the music. */
+static void release(void)
+{
+    NR42_REG = 0x00u;
+    NR44_REG = 0x80u;
+    gbt_enable_channels(ALL_MUSIC_CHANNELS);
+}
+
+void sfx_play_noise(const NoiseSfx *sfx)
+{
+    trigger(sfx);
+    oneshot     = sfx;
+    one_elapsed = 0u;
 }
 
 void sfx_hit(void)
@@ -41,21 +56,46 @@ void sfx_hit(void)
     sfx_play_noise(&hit_sfx);
 }
 
+void sfx_set_ambient(const AmbientSfx *a)
+{
+    if (a == ambient) return;
+    ambient     = a;
+    amb_elapsed = 0u;
+    if (!a && !oneshot) release();
+}
+
+static void ambient_update(void)
+{
+    const NoiseSfx *s = &ambient->sound;
+
+    if (amb_elapsed == 0u) trigger(s);
+    amb_elapsed++;
+    if (amb_elapsed == s->tail_frame)
+        NR43_REG = s->tail_nr43;          /* new pitch, no restart */
+    if (amb_elapsed == s->frames && s->frames < ambient->period)
+        release();                        /* the drums, until the next one */
+    if (amb_elapsed >= ambient->period)
+        amb_elapsed = 0u;                 /* start it again next frame */
+}
+
 void sfx_update(void)
 {
-    if (!playing) return;
-    elapsed++;
-    if (elapsed == playing->tail_frame)
-        NR43_REG = playing->tail_nr43;   /* new pitch, no restart */
-    if (elapsed >= playing->frames) {
-        NR42_REG = 0x00u;                /* silence what's left of it  */
-        NR44_REG = 0x80u;
-        gbt_enable_channels(ALL_MUSIC_CHANNELS);
-        playing = 0;
+    if (oneshot) {
+        one_elapsed++;
+        if (one_elapsed == oneshot->tail_frame)
+            NR43_REG = oneshot->tail_nr43;
+        if (one_elapsed < oneshot->frames) return;
+        oneshot = 0;
+        if (!ambient) { release(); return; }
+        amb_elapsed = 0u;                 /* the ambient sound picks up */
     }
+    if (ambient) ambient_update();
 }
 
 void sfx_reset(void)
 {
-    playing = 0;   /* gbt_play() already gave the song every channel */
+    /* gbt_play() reset the sound and gave the song every channel: drop any
+       hit, and start the ambient sound again on the next frame. */
+    oneshot     = 0;
+    amb_elapsed = 0u;
 }

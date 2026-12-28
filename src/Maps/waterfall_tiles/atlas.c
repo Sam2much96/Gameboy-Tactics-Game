@@ -7,6 +7,7 @@
 #include "../maps.h"
 #include "Waterfall_tiles.h"
 #include "Waterfall.h"
+#include "waterfall_sfx.h"
 
 /* One entry per 16x16 Waterfall_tiles tile, in GBTD order.  The map's
    collision comes from Waterfall_collision below; this table sets the
@@ -94,4 +95,5 @@ const MapAtlas waterfall_tiles_atlas = {
     { 7u, 15u },   /* enemies: on the stairs (the second one starts on
                       the step above, (7,14))                          */
     Waterfall_collision,
+    &waterfall_sfx,   /* rushing water, the whole round (waterfall_sfx.h) */
 };

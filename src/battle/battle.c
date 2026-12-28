@@ -4,6 +4,7 @@
 #include <gbdk/font.h>
 #include "battle.h"
 #include "../sounds/Sounds.h"
+#include "../sounds/sfx.h"
 #include "../fade.h"
 #include "../grid/grid.h"
 #include "../UI/ui_text.h"
@@ -512,6 +513,7 @@ static void end_battle(const char *message, Unit *defeated)
     announce(message);
     do battle_frame(); while (dialogue_busy());
     fadeout();
+    sfx_set_ambient(0);      // the map's background sound ends with the round
     show_defeated_screen();  // end-of-game illustration, on GAME WON and GAME OVER
     player_won  = (defeated == 0);
     battle_over = 1u;
@@ -548,6 +550,7 @@ static void load_scene(void)
     // The map's tileset at TILE_BASE and each cell's collision from its
     // atlas; drawn below, once the camera knows where the player is.
     grid_init(map);
+    sfx_set_ambient(map->atlas->ambient);   /* e.g. the waterfall's water */
 
     menu_init();
     dialogue_init();

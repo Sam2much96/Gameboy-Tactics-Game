@@ -2,6 +2,7 @@
 #define MAPS_MAPS_H
 
 #include <gb/gb.h>
+#include "../sounds/sfx.h"   /* AmbientSfx */
 
 /* ── Battle maps ─────────────────────────────────────────────────────────────
    A map is a grid of 16x16 tile indices exported from GBMB (1 plane, 8 bits),
@@ -60,6 +61,9 @@ typedef struct {
                                      when the same tile is solid in one
                                      place and walkable in another; 0 = go
                                      by each cell's tile                    */
+    const AmbientSfx *ambient;    /* optional: a background sound on the
+                                     noise channel while the map is on
+                                     screen (sounds/sfx.h); 0 = none        */
 } MapAtlas;
 
 typedef struct {

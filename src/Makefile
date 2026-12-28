@@ -110,11 +110,11 @@ UI/dialogue.o: UI/dialogue.c UI/dialogue.h UI/battle_menu.h \
                    UI/dialogue_ui/DialogueBox.h
 pathfinding/astar.o: pathfinding/astar.c pathfinding/astar.h
 grid/grid.o: grid/grid.c grid/grid.h pathfinding/astar.h \
-                 UI/ui_text.h Maps/maps.h Maps/tile_atlas.h
-Maps/maps.o: Maps/maps.c Maps/maps.h Maps/map_list.h \
+                 UI/ui_text.h Maps/maps.h Maps/tile_atlas.h sounds/sfx.h
+Maps/maps.o: Maps/maps.c Maps/maps.h sounds/sfx.h Maps/map_list.h \
                  $(MAP_SRCS:.c=.h) $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
 $(MAP_SRCS:.c=.o): Maps/%.o: Maps/%.h
-$(MAP_DIR_SRCS:.c=.o): Maps/maps.h $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
+$(MAP_DIR_SRCS:.c=.o): Maps/maps.h sounds/sfx.h $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
 
 # Regenerated every build from the maps on disk, but only rewritten when the
 # list changes, so maps.o rebuilds exactly when a map is added or removed.
@@ -170,7 +170,7 @@ Maps/map_list.h: FORCE $(wildcard Maps/order.txt)
 	@rm -f $@.tmp
 
 FORCE:
-Maps/tile_atlas.o: Maps/tile_atlas.c Maps/tile_atlas.h
+Maps/tile_atlas.o: Maps/tile_atlas.c Maps/tile_atlas.h Maps/maps.h sounds/sfx.h
 characters/unit.o: characters/unit.c characters/unit.h \
                        characters/player_character.c \
                        characters/player_anim.h characters/unit_stats.h \
@@ -190,7 +190,7 @@ battle/battle.o: battle/battle.c battle/battle.h sounds/Sounds.h \
                      UI/battle_menu.h UI/dialogue.h \
                      characters/unit.h characters/unit_stats.h \
                      characters/player_anim.h weapons/weapon_fx.h \
-                     Art/defeated_screen.h Maps/maps.h
+                     Art/defeated_screen.h Maps/maps.h sounds/sfx.h
 Art/defeated_screen.o: Art/defeated_screen.c Art/defeated_screen.h \
                            Art/Defeated_illustration_final.h fade.h sounds/Sounds.h
 Art/Defeated_illustration_final.o: Art/Defeated_illustration_final.c \
