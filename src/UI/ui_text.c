@@ -1,8 +1,6 @@
 #pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
 
 #include "ui_text.h"
-#include "UI tiles/UI_tiles.c"
-#include "selector highlight tiles/selector.c"
 
 /* Punctuation font_min doesn't have.  Color 3 on color 0, same as the
    font_min glyphs font_load() expands, so they match on screen. */

@@ -26,6 +26,6 @@
 /* Bank of tiles. */
 #define PlayerBank 0
 /* Start of tile array. */
-extern unsigned char Player[];
+extern const unsigned char Player[];
 
 /* End of PLAYER.H */

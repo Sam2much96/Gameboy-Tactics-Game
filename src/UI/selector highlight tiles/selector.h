@@ -26,6 +26,6 @@
 /* Bank of tiles. */
 #define SelectorBank 0
 /* Start of tile array. */
-extern unsigned char Selector[];
+extern const unsigned char Selector[];
 
 /* End of SELECTOR.H */

@@ -71,8 +71,9 @@ typedef char battle_sprite_tiles_must_fit_below_128
 #define MAGIC_OAM         24   /* after 2 enemies (ENEMY_MAX in battle.c) */
 
 /* Tile arrays defined in ui_text.c (included from the respective data files). */
-extern unsigned char UI_Tiles[];
-extern unsigned char Selector[];
+/* In bank 0 (UI/ui_art.c), readable from every bank. */
+extern const unsigned char UI_Tiles[];
+extern const unsigned char Selector[];
 
 /* Write a null-terminated ASCII string to the Window tilemap.
    win_x / win_y are Window tile coordinates (0,0 = top-left of window).

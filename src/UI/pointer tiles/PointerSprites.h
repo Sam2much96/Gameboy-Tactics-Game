@@ -26,6 +26,6 @@
 /* Bank of tiles. */
 #define PointerSpritesBank 0
 /* Start of tile array. */
-extern unsigned char PointerSprites[];
+extern const unsigned char PointerSprites[];
 
 /* End of POINTERSPRITES.H */

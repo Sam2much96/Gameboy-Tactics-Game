@@ -26,6 +26,6 @@
 /* Bank of tiles. */
 #define UI_TilesBank 0
 /* Start of tile array. */
-extern unsigned char UI_Tiles[];
+extern const unsigned char UI_Tiles[];
 
 /* End of UI_TILES.H */

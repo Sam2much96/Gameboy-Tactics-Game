@@ -180,6 +180,58 @@ GBMB maps instead (see above).
 python3 python_helpers/tiled_to_gbdk.py map.json level1
 ```
 
+## ROM banks and art files
+
+The ROM (`src/my_game.gb`) is 64 KB: four 16 KB banks. Bank 0 is always
+readable; banks 1-3 share one window, so code in one of them can't read data
+in another. Usage (`romusage src/my_game.map -g`, from GBDK's `bin/`):
+
+| Bank | Used | Free | What's in it |
+|---|---|---|---|
+| 0 | 11,755 B (72%) | 4,629 B | Start-up, music player, sound effects, fades, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 15,700 B (96%) | 684 B | The battle: `battle/battle.c`, grid, pathfinding, units, menus, dialogue strip, sword swing, magic burst |
+| 2 | 12,512 B (76%) | 3,872 B | The title screen and its art; the songs (`sounds/*.mod`) |
+| 3 | 11,103 B (68%) | 5,281 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| Work RAM | 3,136 of 4,096 B (77%) at 0xC000 | 960 B | Variables |
+
+Where each GBTD / GBMB export ends up (paths under `src/`; more in
+[src/README.MD](src/README.MD)):
+
+Export every GBTD / GBMB file with **Bank 0**, and keep it that way: where
+it ends up is set by the code, not the export.
+
+- A file that is `#include`d into a code file goes in that code file's bank
+  (its `#pragma bank`). An export with a bank of its own would clash with it.
+- A map or map tileset compiled on its own must stay in bank 0, where the
+  battle code reads it.
+- Every array is `const`, so it stays in ROM. An export written as
+  `unsigned char X[]` (without `const`) is copied into work RAM at start-up
+  as well, which there's little of: add `const` to it, in its `.h` too.
+
+| Export | From | Built by | Ends up in |
+|---|---|---|---|
+| `characters/tileset.c` | `tiles/gameboy_tiles.gbr` | itself | bank 0 |
+| `Maps/Map_1.c`, `Maps/Grass.c`, `Maps/Desert2.c` | GBMB maps on `gameboy_tiles.gbr` | themselves | bank 0 |
+| `Maps/waterfall_tiles/Waterfall.c` | GBMB map on `tiles/Waterfall_tiles.gbr` | itself | bank 0 |
+| `Maps/waterfall_tiles/Waterfall_tiles.c` | `tiles/Waterfall_tiles.gbr` | itself | bank 0 |
+| `characters/Waterfall_Tileset.c` | `tiles/waterfalls_tiles.gbr` | itself | bank 0 |
+| `Maps/Dungeon/Dungeon_Map.c` | `maps/Dungeon_Map.gbm` | itself | bank 0 |
+| `Maps/Dungeon/Dungeon_Tiles.c` | `tiles/Dungeon_tileset.gbr` | itself | bank 0 |
+| `levels/level1.c` | GBMB map on `gameboy_tiles.gbr` | itself | bank 0 |
+| `UI/UI.c` (battle menu panel) | `UI/UI.gbm` | itself | bank 0 |
+| `UI/UI tiles/UI_tiles.c` | `tiles/UI_tiles.gbr` | `UI/ui_art.c` | bank 0 |
+| `UI/selector highlight tiles/selector.c` | `tiles/selector_UI_tiles.gbr` | `UI/ui_art.c` | bank 0 |
+| `UI/pointer tiles/PointerSprites.c` | `tiles/pointer_tiles.gbr` | `UI/ui_pointer.c` | bank 0 |
+| `UI/dialogue_ui/DialogueBox.c` | GBMB map on `tiles/UI_tiles.gbr` | `UI/dialogue.c` | bank 1 |
+| `characters/player.c` | `tiles/player.gbr` | `characters/sprite_art.c` | bank 3 |
+| `characters/Enemy1.c` | `tiles/Enemy1.gbr` | `characters/sprite_art.c` | bank 3 |
+| `characters/boss_1.c` | `tiles/boss_1.gbr` | `characters/sprite_art.c` | bank 3 |
+| `characters/Boss_2.c` | `tiles/Boss_2.gbr` | `characters/sprite_art.c` | bank 3 |
+| `characters/Magic_1_fx.c` | `tiles/magic_fx_1.gbr` | `characters/sprite_art.c` | bank 3 |
+| `weapons/weapons.c` | `tiles/weapons.gbr` | `characters/sprite_art.c` | bank 3 |
+| `UI/NarrationUI/NarrationUI.c` | `UI/NarrationUI.gbm` | `UI/NarrationUI/narration.c` | bank 3 |
+| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c`, `weapons/treasure_chest.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm`, `tiles/treasure_chest.gbr` | not used yet | not in the ROM |
+
 ## Project layout
 
 ```

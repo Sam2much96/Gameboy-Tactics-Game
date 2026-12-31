@@ -22,6 +22,6 @@
 #define UIHeight 18
 #define UIBank 0
 
-extern unsigned char UI[];
+extern const unsigned char UI[];
 
 /* End of UI.H */

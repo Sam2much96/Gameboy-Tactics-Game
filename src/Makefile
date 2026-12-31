@@ -69,7 +69,7 @@ PYTHON ?= python3
 OBJS = main.o fade.o characters/tileset.o levels/level1.o \
        sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
        Dialogue/dialog.o Dialogue/dialog_data.o \
-       UI/UI.o UI/ui_text.o UI/ui_pointer.o \
+       UI/UI.o UI/ui_art.o UI/ui_text.o UI/ui_pointer.o \
        UI/battle_menu.o UI/dialogue.o UI/NarrationUI/narration.o \
        pathfinding/astar.o grid/grid.o grid/anim_vbl.o \
        Maps/maps.o Maps/tile_atlas.o $(MAP_OBJS) \
@@ -113,7 +113,8 @@ $(filter-out Dialogue/dialog_data.o,$(OBJS)): | Dialogue/dialog_data.h
 characters/tileset.o: characters/tileset.c characters/tileset.h
 levels/level1.o: levels/level1.c levels/level1.h
 UI/UI.o: UI/UI.c UI/UI.h
-UI/ui_text.o: UI/ui_text.c UI/ui_text.h \
+UI/ui_text.o: UI/ui_text.c UI/ui_text.h
+UI/ui_art.o: UI/ui_art.c \
                   UI/UI\ tiles/UI_tiles.c UI/UI\ tiles/UI_tiles.h \
                   UI/selector\ highlight\ tiles/selector.c \
                   UI/selector\ highlight\ tiles/selector.h
