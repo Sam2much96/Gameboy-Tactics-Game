@@ -59,3 +59,18 @@ void music_update(void) NONBANKED
     SWITCH_ROM(bank);
     if (!gbt_playing) music_next();
 }
+
+/* ── The narration text sound (see Sounds.h) ── */
+
+NoiseSfx text_sfx = {
+    TEXT_SFX_NR41, TEXT_SFX_NR42, TEXT_SFX_NR43, TEXT_SFX_NR44,
+    TEXT_SFX_FRAMES, TEXT_SFX_TAIL_FRAME, TEXT_SFX_TAIL_NR43,
+};
+
+static uint8_t text_letters;   /* calls since the last tick */
+
+void sound_text_blip(void)
+{
+    if (text_letters == 0u) sfx_play_noise(&text_sfx);
+    if (++text_letters >= TEXT_SFX_EVERY) text_letters = 0u;
+}

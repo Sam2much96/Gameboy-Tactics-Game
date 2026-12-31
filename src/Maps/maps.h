@@ -70,6 +70,7 @@ typedef struct {
     const uint8_t  *data;         /* w*h tile indices, row by row          */
     uint8_t         w, h;
     const MapAtlas *atlas;
+    const char     *name;         /* its GBMB label, e.g. "Map_1"          */
 } MapDef;
 
 extern const MapDef  MAPS[];
@@ -96,5 +97,9 @@ extern const MapAtlas DEFAULT_ATLAS;
    MAP_NONE gives the first map (and so does the last, though run_battle()
    returns to the title after the last map instead). */
 uint8_t maps_next(uint8_t current);
+
+/* The story knot (Dialogue/Dialog.ink, DIALOG_KNOT_*) told when map `map`
+   begins, or DIALOG_NO_KNOT; the list is MAP_STORY[] in maps.c. */
+uint8_t maps_story_knot(uint8_t map);
 
 #endif /* MAPS_MAPS_H */

@@ -70,7 +70,7 @@ OBJS = main.o fade.o characters/tileset.o levels/level1.o \
        sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
        Dialogue/dialog.o Dialogue/dialog_data.o \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
-       UI/battle_menu.o UI/dialogue.o \
+       UI/battle_menu.o UI/dialogue.o UI/NarrationUI/narration.o \
        pathfinding/astar.o grid/grid.o \
        Maps/maps.o Maps/tile_atlas.o $(MAP_OBJS) \
        characters/unit.o characters/unit_stats.o \
@@ -98,6 +98,10 @@ fade.o: fade.c fade.h
 sounds/Sounds.o: sounds/Sounds.c sounds/Sounds.h sounds/sfx.h gbt_player.h
 sounds/sfx.o: sounds/sfx.c sounds/sfx.h gbt_player.h
 Dialogue/dialog.o: Dialogue/dialog.c Dialogue/dialog.h Dialogue/dialog_data.h
+UI/NarrationUI/narration.o: UI/NarrationUI/narration.c UI/NarrationUI/narration.h \
+                UI/ui_text.h Dialogue/dialog.h \
+                Dialogue/dialog_data.h sounds/Sounds.h \
+                UI/NarrationUI/NarrationUI.c UI/NarrationUI/NarrationUI.h
 Dialogue/dialog_data.o: Dialogue/dialog_data.c Dialogue/dialog_data.h
 
 # Regenerated whenever Dialog.ink or the converter changes; edit the .ink.
@@ -125,6 +129,7 @@ pathfinding/astar.o: pathfinding/astar.c pathfinding/astar.h
 grid/grid.o: grid/grid.c grid/grid.h pathfinding/astar.h \
                  UI/ui_text.h Maps/maps.h Maps/tile_atlas.h sounds/sfx.h
 Maps/maps.o: Maps/maps.c Maps/maps.h sounds/sfx.h Maps/map_list.h \
+                 Dialogue/dialog.h Dialogue/dialog_data.h \
                  $(MAP_SRCS:.c=.h) $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
 $(MAP_SRCS:.c=.o): Maps/%.o: Maps/%.h
 $(MAP_DIR_SRCS:.c=.o): Maps/maps.h sounds/sfx.h $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
@@ -204,7 +209,8 @@ battle/battle.o: battle/battle.c battle/battle.h sounds/Sounds.h \
                      UI/battle_menu.h UI/dialogue.h \
                      characters/unit.h characters/unit_stats.h \
                      characters/player_anim.h weapons/weapon_fx.h \
-                     Art/defeated_screen.h Maps/maps.h sounds/sfx.h
+                     Art/defeated_screen.h Maps/maps.h sounds/sfx.h \
+                     UI/NarrationUI/narration.h Dialogue/dialog.h Dialogue/dialog_data.h
 Art/defeated_screen.o: Art/defeated_screen.c Art/defeated_screen.h \
                            Art/Defeated_illustration_final.h fade.h sounds/Sounds.h
 Art/Defeated_illustration_final.o: Art/Defeated_illustration_final.c \

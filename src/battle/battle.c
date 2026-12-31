@@ -14,6 +14,8 @@
 #include "../weapons/weapon_fx.h"
 #include "../Art/defeated_screen.h"
 #include "../Maps/maps.h"
+#include "../UI/NarrationUI/narration.h"
+#include "../Dialogue/dialog.h"
 
 // ─────────────────────────────────────────────
 // CONSTANTS — same names/values as battle_manager.gd
@@ -504,12 +506,44 @@ static void start_enemy_turn(void)
     state = PLAYER_TURN;
 }
 
+/* Tell `knot` of the story in the narration box (UI/NarrationUI/), with the
+   battle paused until it has been read: Godot's _play_narration().  The
+   map keeps animating and the music playing; input only advances the text.
+   Sprites are drawn over the Window on the GB, so the units are hidden while
+   the box is up, as Godot's box covers them. */
+static void narrate(uint8_t knot)
+{
+    uint8_t keys, pressed, prev_keys;
+    if (knot == DIALOG_NO_KNOT) return;
+    while (dialogue_busy()) battle_frame();   // let an announcement finish
+    dialogue_init();                          // the narration takes the Window
+    HIDE_SPRITES;
+    narration_start(knot);
+    prev_keys = joypad();                     // a held A doesn't skip a line
+    do {
+        battle_frame();
+        keys      = joypad();
+        pressed   = keys & ~prev_keys;
+        prev_keys = keys;
+    } while (narration_tick(pressed));
+    menu_init();                              // the Window back, hidden and blank
+    dialogue_init();
+    SHOW_SPRITES;
+}
+
 /* defeated: the player for GAME OVER (flashed here); NULL for GAME WON,
-   since each enemy was already flashed the moment it died. */
+   since each enemy was already flashed the moment it died.  As in Godot,
+   the story's game_over plays after the defeat flashes, and game_won after
+   the last map is won; winning any other map goes straight on. */
 static void end_battle(const char *message, Unit *defeated)
 {
     state = GAME_OVER;
-    if (defeated) play_defeat(defeated);
+    if (defeated) {
+        play_defeat(defeated);
+        narrate(DIALOG_KNOT_GAME_OVER);
+    } else if (current_map >= MAP_COUNT - 1u) {
+        narrate(DIALOG_KNOT_GAME_WON);
+    }
     announce(message);
     do battle_frame(); while (dialogue_busy());
     fadeout();
@@ -614,6 +648,7 @@ void run_battle(void) BANKED
         battle_over = 0u;
         player_won  = 0u;
         fadein();
+        narrate(maps_story_knot(current_map));   // this map's part of the story
 
         prev_keys = joypad();   // the title's / last round's A press may still be held
         while (!battle_over)

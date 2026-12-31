@@ -42,3 +42,19 @@ or a tag such as `# ask_name` (see `Dialogue/dialog.h`). The converter stops
 the build with the line number if a line uses an undeclared variable,
 diverts to a knot that doesn't exist, or has non-ASCII text. The GB font
 only has letters, digits, `/` and `,`; other punctuation shows as a space.
+
+## Narration
+
+The story is told in the NarrationUI box (`UI/NarrationUI/NarrationUI.c`,
+drawn by `UI/NarrationUI/narration.c`), as in the Godot version:
+
+- when a map's battle begins: its knot, listed by map in `MAP_STORY[]` in
+  `Maps/maps.c` (Grass: `grassy_map`, Map_1: `desert_map`, the waterfall:
+  `water_map`; the dungeon's `dungeon_map` is listed for when its map is
+  added);
+- `game_over` when the player falls, after the defeat flashes;
+- `game_won` when the last map in `Maps/order.txt` is won.
+
+Each line types out with a tick sound (`TEXT_SFX_*` in `sounds/Sounds.h`); A
+shows the whole line, then A goes on to the next. The units are hidden while
+the box is up. Tags such as `# ask_name` are skipped for now.
