@@ -101,9 +101,14 @@ version's `settings.tscn`:
 | BACK | A or B | Back to the title. |
 
 The values are in `game_settings.c` and are saved in the cartridge's
-battery-backed RAM whenever they change, so they survive switching off (the
-ROM is built as MBC1 + RAM + battery for this). An emulator keeps that RAM in
-a save file next to the ROM (`my_game.sav` in mGBA).
+battery-backed RAM whenever they change, so they survive switching off: 8
+bytes at 0xA000 (a `GBTS` signature, music, sound effects, game speed and a
+checksum), read back at start-up; a save that doesn't check out is ignored
+and the defaults are used. For this the ROM is built as an MBC1 + RAM +
+battery cartridge with 8 KB of RAM (`-Wl-yt3 -Wl-yo4 -Wl-ya1` in the
+Makefile). An emulator keeps that RAM in a save file next to the ROM
+(`my_game.sav` in mGBA); delete it to get the defaults back. More in the
+project README, "Saving and the cartridge type".
 
 ## Treasure chest
 

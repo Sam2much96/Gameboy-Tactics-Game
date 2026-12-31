@@ -212,6 +212,62 @@ GBMB maps instead (see above).
 python3 python_helpers/tiled_to_gbdk.py map.json level1
 ```
 
+## Saving and the cartridge type
+
+The game saves the player's settings (music on/off, sound effects on/off and
+game speed, from SETTINGS on the title screen) so they survive switching the
+Game Boy off. Like a real cartridge with save games, it keeps them in
+battery-backed RAM on the cartridge.
+
+### Cartridge type
+
+`src/Makefile` builds the ROM with these link flags, which set the cartridge
+header GBDK writes into the ROM:
+
+| Flag | Header byte | Value | Meaning |
+|---|---|---|---|
+| `-Wl-yt3` | 0x147 cartridge type | `0x03` | MBC1 + RAM + battery |
+| `-Wl-yo4` | 0x148 ROM size | `0x01` | 64 KB: 4 banks of 16 KB |
+| `-Wl-ya1` | 0x149 RAM size | `0x02` | 8 KB of cartridge RAM (1 bank), at 0xA000-0xBFFF |
+
+The battery is what tells an emulator (or a flash cartridge) to keep the RAM
+when the game is switched off. To grow the ROM to 8 banks (128 KB), change
+`-Wl-yo4` to `-Wl-yo8`; MBC1 allows up to 2 MB.
+
+### What is saved, and where
+
+`src/game_settings.c` writes 8 bytes to the start of cartridge RAM
+(0xA000) every time a setting changes, and reads them back once at start-up,
+before the title screen:
+
+| Offset | Bytes | Holds |
+|---|---|---|
+| 0 | 4 | `GBTS`, a signature |
+| 4 | 1 | Music: 1 on, 0 off |
+| 5 | 1 | Sound effects: 1 on, 0 off |
+| 6 | 1 | Game speed in tenths: 5-20 (0.5x-2.0x) |
+| 7 | 1 | A checksum of bytes 4-6 |
+
+The RAM is switched on only while it's read or written (`ENABLE_RAM` /
+`DISABLE_RAM`), which protects it if the power goes mid-write. When the
+signature or checksum doesn't match, or a value is out of range (a new
+cartridge, a blank save file, a save from another game), the saved bytes are
+ignored and the defaults are used: music on, sound effects on, 1.0x. The
+rest of the 8 KB is free for more saved data later, such as game progress.
+
+### Save files in emulators
+
+An emulator keeps the cartridge RAM in a save file:
+
+| Emulator | Save file |
+|---|---|
+| mGBA | `my_game.sav`, next to the ROM |
+| PyBoy | `my_game.gb.ram`, next to the ROM, when it's stopped with `stop(save=True)` |
+
+Delete the save file to go back to the default settings. On real hardware,
+the settings are kept as long as the cartridge's battery lasts (for a flash
+cartridge, check it has a battery for its save RAM).
+
 ## ROM banks and art files
 
 The ROM (`src/my_game.gb`) is 64 KB: four 16 KB banks. Bank 0 is always
