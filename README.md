@@ -6,26 +6,31 @@ in any Game Boy emulator, and in the browser.
 
 You move a hero around a grid with A* pathfinding and fight enemies through a
 MAGIC / ATTACK / END battle menu. The game has HP, ATK, DEF and MP stats, a
-turn loop with simple enemy AI, win/lose screens, fade transitions and chiptune
-music.
+turn loop with enemy AI, a boss fight, a told story, win/lose screens, fade
+transitions, chiptune music and sound effects.
 
-Each battle is fought on a map picked at random from the maps in `src/Maps/`.
-Rocks, trees and other solid tiles block movement, and both the player's
-pathfinding and the enemy AI route around them. When a round ends, a
-full-screen illustration is shown for 7 seconds. Win, and the next round
-starts straight away on a new random map; lose, and it's back to the title.
+A game is four battles, one per map, in order: the desert, the grass plains,
+the waterfall and the dungeon. Each map's part of the story is told in a
+narration box as its battle begins. Walls, rocks, trees and water block
+movement, and both the player's pathfinding and the enemy AI route around
+them; maps bigger than the screen scroll. The dungeon holds the boss, whose
+fight changes as its HP drops. Win a battle and the next map starts; win the
+dungeon and the story ends with `game_won`; lose and it ends with
+`game_over`. Either way a full-screen illustration is shown for 7 seconds,
+then it's back to the title.
 
 The `godot-tactics/` folder holds a Godot version of the same game, which was
-used to prototype the battle system before porting it to C.
+used to prototype the battle system before porting it to C. The GB version
+follows it: the story, the boss and the narration box work the same way.
 
 ## Controls
 
-| Button | On the grid | In the battle menu |
-|---|---|---|
-| D-pad | Move the cursor | Choose MAGIC / ATTACK / END |
-| A | Walk to the cursor (up to 4 cells) | Confirm |
-| B | Show or hide the status message | — |
-| SELECT | Open the battle menu | Close the battle menu |
+| Button | On the grid | In the battle menu | In the narration box |
+|---|---|---|---|
+| D-pad | Move the cursor | Choose MAGIC / ATTACK / END | — |
+| A | Walk to the cursor (up to 4 cells) | Confirm | Show the whole line, then the next line |
+| B | Show or hide the status message | — | — |
+| SELECT | Open the battle menu | Close the battle menu | — |
 
 On the title screen, use the D-pad and A to pick **START**.
 
@@ -34,8 +39,9 @@ On the title screen, use the D-pad and A to pick **START**.
 | Tool | Used for | Notes |
 |---|---|---|
 | [GBDK-2020 4.5.0](https://github.com/gbdk-2020/gbdk-2020/releases) | Compiling the ROM | Install it to `~/gbdk` on macOS or `/opt/gbdk` on Linux. Those are the paths the `Makefile` expects. |
+| `python3` | Compiling the ROM | Converts the story (`src/Dialogue/Dialog.ink`) to C on every build where it changed. Also used by the web build. |
 | [mGBA](https://mgba.io) | Running the ROM | On macOS, `build.sh` looks for `/Applications/mGBA.app`. On Linux, it runs `mgba-qt`. |
-| `npm`, `7z`, `python3` | Web build only | Used to download the browser emulator and serve the page locally. |
+| `npm`, `7z` | Web build only | Used to download the browser emulator and serve the page locally. |
 
 `png2asset` and `mod2gbt` are already included in `src/` for macOS (Apple
 Silicon) and Linux (x86-64), so you don't need to install them separately.
@@ -56,8 +62,9 @@ make clean          # removes build output
 ```
 
 The ROM is built by `src/Makefile` (the root `Makefile` runs it and copies the
-ROM up), so `make -C src` works on its own too. It converts the song to
-`src/output.c` whenever `src/video_demo.mod` changes.
+ROM up), so `make -C src` works on its own too. Along the way it converts
+every song in `src/sounds/` with `mod2gbt` and the story with
+`src/Dialogue/ink2c.py`, and lists the maps in `src/Maps/order.txt`.
 
 ## Working with assets
 
@@ -99,34 +106,35 @@ Images must follow the Game Boy's limits, or the conversion will be wrong:
 If `png2asset` prints any `Error:` or `Warning:` lines, fix the image and
 convert it again. Then add the new `.o` file to `OBJS` in `src/Makefile`.
 
-### Battle tileset and maps
+### Battle maps
 
-The battle map is built from 16×16 tiles drawn in
-[GBTD](http://www.devrs.com/gb/hmgd/gbtd.html) (`tiles/gameboy_tiles.gbr`) and
-laid out in [GBMB](http://www.devrs.com/gb/hmgd/gbmb.html):
+Maps are drawn in [GBTD](http://www.devrs.com/gb/hmgd/gbtd.html) (16×16
+tiles) and laid out in [GBMB](http://www.devrs.com/gb/hmgd/gbmb.html). There
+are two kinds:
 
-1. **Tileset:** in GBTD, export `gameboy_tiles.gbr` as a GBDK C file to
-   `src/tileset.c`, with the label `Tileset`, from tile 0 to your last tile.
-2. **Collision:** mark each tile solid or walkable in
-   `src/Maps/tile_atlas.c`.
-3. **Maps:** in GBMB, build a 10 × 9 map and export it as a GBDK C file to
-   `src/Maps/<name>.c` (1 plane, 8 bits). The build adds every map in
-   `src/Maps` to the random map pool automatically.
+- **A map on the shared tileset**: `src/Maps/<name>.c`, drawn with
+  `tiles/gameboy_tiles.gbr`, exported to `src/characters/tileset.c` (label
+  `Tileset`). Which tiles block is set in `src/Maps/tile_atlas.c`. The desert
+  (`Map_1`) and the grass plains (`Grass`) are these.
+- **A map folder**: `src/Maps/<dir>/` with one GBMB map, its own GBTD tileset
+  (at most 32 tiles) and an `atlas.c` written by hand, which sets which tiles
+  block, the start cells, animated tiles, a background sound and the enemies.
+  The waterfall (`waterfall_tiles/`) and the dungeon (`Dungeon/`) are these.
 
-See [src/Maps/README.md](src/Maps/README.md) for how collision and random
-selection work, and the memory limits.
+The maps are played in the order `src/Maps/order.txt` lists them; a map it
+doesn't list isn't played. See [src/Maps/README.md](src/Maps/README.md) for
+the details.
 
-#### Map size: always 10 × 9
+#### Map size
 
-Every map must be **10 tiles wide and 9 tiles tall**. The Game Boy screen is
-160 × 144 pixels and each map tile is 16 × 16, so one screen is
-160 ÷ 16 = 10 tiles across and 144 ÷ 16 = 9 tiles down. The battle grid is
-exactly one screen. A 10th row would sit below the bottom edge, where it
-can't be seen or walked on.
+A map is **10 × 9 tiles up to 32 × 32, and at most 320 tiles in all**. The
+Game Boy screen is 160 × 144 pixels and each map tile is 16 × 16, so one
+screen is 10 × 9 tiles; a bigger map scrolls (the waterfall is 17 × 16). The
+320 limit is the grid and pathfinding memory.
 
-Set the size in GBMB's **map properties** (width 10, height 9) **before**
-you start drawing. The export dialog doesn't change the size, and shrinking a
-finished map later cuts off its bottom row.
+Set the size in GBMB's **map properties** **before** you start drawing. The
+export dialog doesn't change the size, and shrinking a finished map later
+cuts off its bottom rows.
 
 #### GBMB export settings
 
@@ -135,40 +143,58 @@ Use **File → Export to** with these settings for every map:
 | Setting | Value | Why |
 |---|---|---|
 | Type | GBDK C file (*.c) | |
-| Filename | `src/Maps/<name>.c` | Every map in `src/Maps` is used automatically. Keep the `.h` file GBMB writes next to it; the build reads the label from it. Don't name a map `maps` or `tile_atlas`. |
-| Label | any name, e.g. `Forest` | This becomes the C array name. It doesn't have to match the filename (`Forest.c` can hold `Forest_1[]`), but every map needs a different label. Use letters, digits and `_` only. |
-| Bank | 0 | |
-| Plane count | **1 plane (8 bits)** | "0.5 plane (4 bits)" can only store tiles 0–15, so tile 16 and up would be saved as the wrong tile without any warning. |
+| Filename | `src/Maps/<name>.c`, or `src/Maps/<dir>/<name>.c` for a map folder | Keep the `.h` file GBMB writes next to it; the build reads the label from it. Don't name a map `maps` or `tile_atlas`. |
+| Label | any name, e.g. `Forest` | This becomes the C array name. It doesn't have to match the filename, but every map needs a different label. Use letters, digits and `_` only. |
+| Bank | 0 | The code decides the bank (see "ROM banks and art files"). |
+| Plane count | **1 plane (8 bits)** | "0.5 plane (4 bits)" can only store tiles 0–15, so tile 16 and up would be saved as the wrong tile. |
 | Plane order | Tiles are continues | |
 | Tile offset | 0 | |
 | Split data | off | |
 
 GBMB saves these settings in each `.gbm` file, so set them once per map.
+Then add the map's name to `src/Maps/order.txt`.
 
 #### Checking an export
 
 The comment at the top of the exported `.c` file should say:
 
 ```
-   Map size      : 10 x 9
    Plane count   : 1 plane (8 bits)
 ```
 
-The build catches a map of the wrong size and stops with an error that names
-it:
+The build stops with an error that names the map if a map is the wrong size
+(*"Size of array 'Forest_size_must_be_10x9_to_32x32' is negative"*), is a
+4-bit export (*"is a 4-bit map"*), or is named in `order.txt` but doesn't
+exist.
 
-```
-error 195: Size of array 'Forest_must_be_10x9_tiles' is negative
-```
+### Music and sound
 
-A 4-bit export isn't caught automatically, so check the **Plane count** line
-yourself.
+The songs are the `.mod` files in `src/sounds/`. Edit them in
+[OpenMPT](https://openmpt.org) using its Game Boy template (GBT Player:
+channels 1–2 pulse, 3 wave, 4 noise). `make` converts every one with
+`mod2gbt`. They play as a playlist (`PLAYLIST[]` in `src/sounds/Sounds.c`):
+the next song starts on each new scene (the title, each battle, the end
+screen) and when a song ends, so a song should end without a jump back to
+its start. To add a song, put it in `src/sounds/` and add a line to
+`PLAYLIST[]`.
 
-### Music
+Sound effects use the noise channel, taking it from the music while they
+play: a hit whenever anyone takes damage, a tick as narration text types out,
+and rushing water on the waterfall map. Their register values are the
+`HIT_SFX_*`, `TEXT_SFX_*` and `WATERFALL_SFX_*` defines in
+`src/sounds/sfx.h`, `src/sounds/Sounds.h` and
+`src/Maps/waterfall_tiles/waterfall_sfx.h`, which explain each register.
+They can also be changed while the game runs, in mGBA's memory viewer (see
+[src/README.MD](src/README.MD)).
 
-The song is `src/video_demo.mod`. Edit it in
-[OpenMPT](https://openmpt.org) using its Game Boy template, then run
-`./build.sh`. The build converts it with `mod2gbt`, which writes `src/output.c`.
+### Story
+
+The story is `src/Dialogue/Dialog.ink`, the same [ink](https://www.inklestudios.com/ink/)
+file the Godot version reads. Each map has a knot (`desert_map`,
+`grassy_map`, `water_map`, `dungeon_map`), plus `game_won` and `game_over`.
+The build converts it to C, so edit the `.ink` and rebuild. Keep lines short:
+the narration box shows 15 letters a row, and the Game Boy font only has
+letters, digits, `/` and `,`.
 
 ### Tiled maps (not used by the battle)
 
@@ -236,21 +262,24 @@ it ends up is set by the code, not the export.
 
 ```
 src/
-  main.c            title screen → battle → back to the title
-  battle/           turn loop, combat and enemy AI
-  Maps/             battle maps (GBMB), tile collision atlas, random map picker
-  grid/             grid, cursor, path highlight and cell collision
+  main.c            title screen → battles → back to the title
+  battle/           turn loop, combat, enemy AI, the boss's turn (battle.c, boss.c)
+  Maps/             the maps, their collision and enemies, the play order (order.txt)
+  grid/             grid, scrolling camera, cursor, path highlight, animated tiles
   pathfinding/      A* search
-  characters/       player and enemy units, stats and animation
-  weapons/          sword swing effect
-  UI/               battle menu, status messages, text and pointer
+  characters/       units, stats, animation, sprite art, the shared battle tileset
+  weapons/          sword swing and magic burst
+  UI/               battle menu, status messages, text, pointer, the narration box
+  Dialogue/         the story (Dialog.ink) and the ink-to-C converter
+  sounds/           songs (.mod), the playlist and sound effects
   titlescreen/      title screen
-  tileset.c         battle tileset (GBTD export of tiles/gameboy_tiles.gbr)
   Art/              end-of-battle illustration and the code that shows it
   levels/           older map data (not used by the battle)
-  fade.c, music.c   screen fades and music playback (GBT Player)
+  fade.c            screen fades
+  gbt_player*       music playback (GBT Player)
 aseprite/, art/, krita/   source artwork
-tiles/, maps/, levels/    tile and map files for GBTD / GBMB
+tiles/, maps/, UI/        tile and map files for GBTD / GBMB
+sounds/                   song generator scripts and previews
 web/                      browser version (EmulatorJS)
 godot-tactics/            Godot version of the game
 python_helpers/           conversion scripts
