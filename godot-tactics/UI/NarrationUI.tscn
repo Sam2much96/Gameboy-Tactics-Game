@@ -1,7 +1,7 @@
 [gd_scene format=4 uid="uid://cbd6vyckrv5yg"]
 
 [ext_resource type="Texture2D" uid="uid://cmsnniere3il6" path="res://character/16x16_gameboy_tileset_1.png" id="1_gm7f5"]
-[ext_resource type="Script" path="res://scripts/ui/narration_ui.gd" id="2_otrc3"]
+[ext_resource type="Script" uid="uid://dqonx3m78vxvj" path="res://scripts/ui/narration_ui.gd" id="2_otrc3"]
 [ext_resource type="Theme" uid="uid://b1mvfcinrk3hc" path="res://resources/gameboy_theme.tres" id="3_g1mgx"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_5oawc"]
@@ -276,10 +276,3 @@ theme = ExtResource("3_g1mgx")
 text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
 autowrap_mode = 1
 clip_text = true
-
-[node name="ColorRect" type="ColorRect" parent="Node2D" unique_id=34783815]
-z_index = -1
-offset_left = -8.599999
-offset_right = 159.59999
-offset_bottom = 207.4
-color = Color(0.9098039, 0.972549, 0.7529412, 1)

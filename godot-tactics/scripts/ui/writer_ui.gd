@@ -45,6 +45,13 @@ signal text_submitted(final_text: String)
 ## The END key's label.
 @export var end_key_text: String = "END"
 
+## Shows the text in groups of this many characters with a space between
+## (0 shows it as typed). Map codes use 3, to match how they are shown.
+@export var display_group: int = 0
+## Shows only the last this many characters of the (grouped) text, so a long
+## code still fits the label's box (0 shows all of it).
+@export var display_tail: int = 0
+
 ## Shown in the label while nothing has been typed yet. Left empty, the
 ## label's own text from the scene ("Name") is used.
 @export var placeholder: String = ""
@@ -54,6 +61,12 @@ signal text_submitted(final_text: String)
 ## textures are 16x16, so 1.0 draws them at full size.
 @export var pointer_gap: float = -2.0
 @export var pointer_scale: float = 1.0
+
+## Scales the CanvasLayer this writer sits in to the largest whole number
+## that fits the whole painted frame on screen, and centres it, so the
+## frame is never cut off on a short or oddly shaped screen (phones) while
+## its pixels stay crisp. Off, the layer keeps the scale set in the scene.
+@export var fit_to_screen: bool = true
 
 const POINTER_IDLE := preload("res://UI/hand_1.webp")
 const POINTER_PRESSED := preload("res://UI/hand_2.webp")
@@ -72,6 +85,10 @@ var _end_key: Button
 
 
 func _ready() -> void:
+	if fit_to_screen:
+		_fit_to_screen()
+		get_viewport().size_changed.connect(_fit_to_screen)
+
 	_pointer = Sprite2D.new()
 	_pointer.texture = POINTER_IDLE
 	_pointer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -90,6 +107,26 @@ func _ready() -> void:
 	# pointer is placed next to the first one.
 	await get_tree().process_frame
 	focus_first_key()
+
+
+## See fit_to_screen. The painted tiles set the size; the keys and label sit
+## inside them, so they scale along.
+func _fit_to_screen() -> void:
+	var layer := get_parent() as CanvasLayer
+	if layer == null or tile_set == null:
+		return
+	var used := get_used_rect()
+	var tile := Vector2(tile_set.tile_size)
+	var frame := Rect2(Vector2(used.position) * tile, Vector2(used.size) * tile)
+	var view := get_viewport().get_visible_rect().size
+	if frame.size.x <= 0.0 or frame.size.y <= 0.0:
+		return
+	var fit := minf(view.x / frame.size.x, view.y / frame.size.y)
+	var whole := maxf(floorf(fit), 1.0)
+	layer.scale = Vector2(whole, whole)
+	layer.offset = ((view - frame.size * whole) / 2.0 - frame.position * whole).round()
+	if _focused != null:
+		_place_pointer(_focused)
 
 
 ## Puts the pointer on the first key. Call it after showing a hidden writer.
@@ -223,8 +260,20 @@ func _flash_pointer() -> void:
 
 
 func _show_text() -> void:
-	if _label != null:
-		_label.text = text if not text.is_empty() else placeholder
+	if _label == null:
+		return
+	if text.is_empty():
+		_label.text = placeholder
+		return
+	var shown := text
+	if display_group > 0:
+		var groups := PackedStringArray()
+		for start in range(0, text.length(), display_group):
+			groups.append(text.substr(start, display_group))
+		shown = " ".join(groups)
+	if display_tail > 0 and shown.length() > display_tail:
+		shown = shown.right(display_tail)
+	_label.text = shown
 
 
 func _send_to_receivers() -> void:

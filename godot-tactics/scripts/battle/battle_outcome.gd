@@ -42,11 +42,12 @@ func next_map(message: String) -> void:
 ## `defeated` is whichever side just hit 0 HP — null for the WON case, since
 ## each enemy already gets its own defeat feedback when it dies. The GAME OVER
 ## case still passes the player, since there is only ever one player unit.
-func finish(message: String, defeated: Unit = null) -> void:
+## `scene_path` is where to go afterwards; "" means the title screen.
+func finish(message: String, defeated: Unit = null, scene_path := "") -> void:
 	if defeated:
 		await defeated.play_defeat()
 	await _dialogue.announce(message)
-	await _show_result_then(_title_scene_path)
+	await _show_result_then(scene_path if not scene_path.is_empty() else _title_scene_path)
 
 
 ## Every outcome, a won map included, shows the same illustration

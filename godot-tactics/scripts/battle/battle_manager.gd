@@ -22,7 +22,7 @@ enum TurnState { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER }
 @onready var dialogue: DialogueUI = $WindowLayer/Dialogue_UI
 @onready var camera: BattleCamera = $Camera2D
 @onready var camera_shake: CameraShake = $Camera2D/CameraShake
-@onready var chest: Sprite2D = $Chest
+@onready var chest: TreasureChest = $Chest
 
 ## The narration box that tells each map's part of the story
 ## (Dialogue/Dialog.ink) when its battle begins.
@@ -42,6 +42,9 @@ var _fade: FadeOverlay
 var _actions: BattleActions
 var _enemy_ai: EnemyAI
 var _outcome: BattleOutcome
+## Player 2's hand control of the monsters, in a two-player custom battle
+## (CustomMatch.two_player); null otherwise, when EnemyAI runs them.
+var _monster_controller: MonsterController
 var state: TurnState = TurnState.PLAYER_TURN
 
 ## Tiles the player can still walk this turn. Each turn starts with
@@ -59,6 +62,10 @@ var _steps_moved: int = 0
 ## instead of doing nothing, so the player can see the one-attack rule.
 var _has_attacked: bool = false
 
+## What the chest said during the player's current walk ("" if the walk
+## never crossed it), announced once the walk ends.
+var _chest_message := ""
+
 ## Shown in the dialogue box when the player tries a second attack in a turn.
 const ATTACK_AGAIN_WARNING := "ONE ATTACK PER TURN"
 
@@ -69,7 +76,13 @@ const ENEMY_TURN_TEXT := "ENEMY TURN"
 const PLAYER_TURN_TEXT := "YOUR TURN"
 
 func _ready() -> void:
-	var map := LevelProgress.current_map()
+	# A Multiplayer custom map replaces the story's next map (and its
+	# narration); otherwise the battle is the story's current map.
+	var map: PackedScene = null
+	if CustomMatch.active:
+		_build_custom_battle(CustomMatch.map)
+	else:
+		map = LevelProgress.current_map()
 	if map != null:
 		grid_map.load_map(map)
 		if grid_map.map_markers.has(CHEST_MARKER):
@@ -83,6 +96,7 @@ func _ready() -> void:
 	# The camera is zoomed in, so it follows the cursor (wired in BattleCamera)
 	# and whichever unit is walking, and starts on the player.
 	player.stepped.connect(camera.focus_on_cell)
+	player.stepped.connect(_on_player_stepped)
 	for enemy in enemies:
 		enemy.stepped.connect(camera.focus_on_cell)
 	grid_map.place_cursor(player.grid_pos)
@@ -99,6 +113,10 @@ func _ready() -> void:
 	_outcome = BattleOutcome.new(
 		self, dialogue, _fade, scene_paths.title_scene, scene_paths.battle_scene
 	)
+	if CustomMatch.active and CustomMatch.two_player:
+		_monster_controller = MonsterController.new(
+			enemies, player, grid_map, ui_panel, dialogue, weapon_fx, camera
+		)
 
 	grid_map.confirm_pressed.connect(_on_confirm_pressed)
 	ui_panel.action_chosen.connect(_on_action_chosen)
@@ -108,6 +126,9 @@ func _ready() -> void:
 	await _fade.fade_in()
 	if map != null:
 		await _play_narration(Story.knot_for_map(map.resource_path))
+	elif CustomMatch.active:
+		# No story here: just say who moves first.
+		dialogue.announce("P1 TURN" if CustomMatch.two_player else PLAYER_TURN_TEXT)
 
 ## Shows `knot` of the story in the narration box, with the battle paused
 ## (no grid input, no actions) until it has been read. Does nothing for "".
@@ -123,6 +144,34 @@ func _play_narration(knot: String) -> void:
 	narration.queue_free()
 	grid_map.input_enabled = true
 	state = previous_state
+
+## Builds a Multiplayer CustomMap's battle: paints its board, puts the hero
+## and the chest (hidden when the map has none) on their cells, and swaps the
+## scene's default enemies for one monster per start cell. The monsters are
+## copies of the scene's Enemy and Enemy2, taken in turn, so their looks
+## alternate.
+func _build_custom_battle(custom: CustomMap) -> void:
+	grid_map.load_custom_map(custom)
+	player.grid_pos = custom.hero
+	player.position = TacticsGrid.grid_to_world(custom.hero)
+	if custom.has_chest():
+		chest.position = TacticsGrid.grid_to_world(custom.chest)
+	else:
+		chest.visible = false
+		chest.position = TacticsGrid.grid_to_world(-Vector2i.ONE * 100)
+
+	var templates := BattleSetup.collect_enemies(self)
+	for template in templates:
+		remove_child(template)
+	for i in custom.monsters.size():
+		var monster := templates[i % templates.size()].duplicate() as EnemyUnit
+		add_child(monster)
+		# Drawn under the magic burst, like the default enemies.
+		move_child(monster, magic_fx.get_index())
+		monster.grid_pos = custom.monsters[i]
+		monster.position = TacticsGrid.grid_to_world(monster.grid_pos)
+	for template in templates:
+		template.queue_free()
 
 ## A map that brings its own enemies (EnemyUnit children of the map scene,
 ## such as the boss in Map/Dungeon_Map.tscn) fights only those: the battle
@@ -145,21 +194,38 @@ func _use_map_enemies() -> void:
 ## for as long as it's open or animating, and refresh its stats display
 ## with current data right as it opens.
 func _on_panel_opened() -> void:
-	ui_panel.update_stats(player)
+	# On Player 2's turn the panel shows the monster being moved.
+	if _monster_controller != null and _monster_controller.active_unit != null:
+		ui_panel.update_stats(_monster_controller.active_unit)
+	else:
+		ui_panel.update_stats(player)
 	grid_map.input_enabled = false
 
 func _on_panel_closed() -> void:
 	grid_map.input_enabled = true
 
 func _on_confirm_pressed(cell: Vector2i) -> void:
-	if state != TurnState.PLAYER_TURN or ui_panel.is_open or _moves_left <= 0:
+	if state != TurnState.PLAYER_TURN:
+		return
+	# Tapping (or confirming on) the player's own cell opens the battle panel,
+	# or closes it again: the touch-screen way to do what Tab does.
+	if cell == player.grid_pos:
+		if ui_panel.is_open:
+			ui_panel.close()
+		else:
+			ui_panel.open()
+		return
+	if ui_panel.is_open or _moves_left <= 0:
 		return
 
 	state = TurnState.BUSY
+	_chest_message = ""
 	var steps := await _actions.move_player(cell, _moves_left)
 	state = TurnState.PLAYER_TURN
 	if steps == 0:
 		return
+	if not _chest_message.is_empty():
+		ui_panel.update_stats(player)
 
 	_moves_left -= steps
 	_steps_moved += steps
@@ -167,11 +233,25 @@ func _on_confirm_pressed(cell: Vector2i) -> void:
 		# More movement is left: keep the grid clickable, and say how much is
 		# left and what walking has cost the attack. The panel can still be
 		# opened (Tab or a double-click) to attack from here.
-		dialogue.announce("MOVES %d ATK POWER %d%%" % [_moves_left, _attack_potency()])
+		# The chest's line wins over the moves line: announce() isn't queued,
+		# so showing both would hide the first at once.
+		if _chest_message.is_empty():
+			dialogue.announce("MOVES %d ATK POWER %d%%" % [_moves_left, _attack_potency()])
+		else:
+			dialogue.announce(_chest_message)
 		return
 	# Movement used up: open the battle panel right away so Attack/Magic/End
 	# turn are one click away.
+	if not _chest_message.is_empty():
+		dialogue.announce(_chest_message)
 	ui_panel.open()
+
+## Walking onto or across the chest's cell tries to open it (see TreasureChest).
+func _on_player_stepped(cell: Vector2i) -> void:
+	if cell == chest.cell():
+		var message := chest.try_open(player)
+		if not message.is_empty():
+			_chest_message = message
 
 ## Percent of full damage the player's ATTACK/MAGIC deals after the tiles it
 ## has walked this turn.
@@ -181,6 +261,9 @@ func _attack_potency() -> int:
 	)
 
 func _on_action_chosen(action: String) -> void:
+	# On Player 2's turn the panel's commands belong to MonsterController.
+	if state == TurnState.ENEMY_TURN:
+		return
 	var is_attack := action == MenuCommands.ATTACK or action == MenuCommands.MAGIC
 	if is_attack and _has_attacked and state != TurnState.GAME_OVER:
 		dialogue.announce(ATTACK_AGAIN_WARNING)
@@ -209,6 +292,9 @@ func _handle_player_attack(is_magic: bool) -> void:
 		return
 
 	if Combat.all_enemies_defeated(enemies):
+		if CustomMatch.active:
+			await _end_custom_battle("P1 WINS" if CustomMatch.two_player else "YOU WIN")
+			return
 		# Each map won moves the run on to the next one; only winning the
 		# last map wins the game.
 		var cleared := LevelProgress.map_index + 1
@@ -224,8 +310,17 @@ func _handle_player_attack(is_magic: bool) -> void:
 
 func _start_enemy_turn() -> void:
 	state = TurnState.ENEMY_TURN
-	dialogue.announce(ENEMY_TURN_TEXT)
-	await _enemy_ai.run_turn()
+	if _monster_controller != null:
+		dialogue.announce("P2 TURN")
+		await _monster_controller.run_turn()
+	else:
+		dialogue.announce(ENEMY_TURN_TEXT)
+		await _enemy_ai.run_turn()
+	if not player.is_alive() and CustomMatch.active:
+		state = TurnState.GAME_OVER
+		await player.play_defeat()
+		await _end_custom_battle("P2 WINS" if CustomMatch.two_player else "GAME OVER")
+		return
 	if not player.is_alive():
 		# The defeat flashes play first, so the narration reads over the
 		# empty spot where the player fell; then the usual GAME OVER.
@@ -237,12 +332,25 @@ func _start_enemy_turn() -> void:
 	_has_attacked = false
 	_start_player_turn()
 	state = TurnState.PLAYER_TURN
-	dialogue.announce(PLAYER_TURN_TEXT)
+	if _monster_controller != null:
+		# Hand the board back to Player 1, on the hero.
+		grid_map.place_cursor(player.grid_pos)
+		camera.focus_on(player.position)
+		dialogue.announce("P1 TURN")
+	else:
+		dialogue.announce(PLAYER_TURN_TEXT)
 
 ## A new player turn: the full movement again, and full attack power.
 func _start_player_turn() -> void:
 	_moves_left = player.stats.move_range
 	_steps_moved = 0
+
+## Ends a Multiplayer custom battle with `message` (who won), then goes back
+## to the Multiplayer screen, which still shows the same map for a rematch.
+func _end_custom_battle(message: String) -> void:
+	state = TurnState.GAME_OVER
+	CustomMatch.finish()
+	await _outcome.finish(message, null, scene_paths.multiplayer_scene)
 
 ## Delegates the presentation/transition sequence to BattleOutcome; this
 ## manager only owns the terminal turn state.

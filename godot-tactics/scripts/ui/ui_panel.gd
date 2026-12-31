@@ -121,6 +121,13 @@ func _flash_button(button: Button) -> void:
 func _input(event: InputEvent) -> void:
 	if _sliding:
 		return
+	if is_open and _is_tap_outside(event):
+		# A click or tap anywhere off the open panel closes it, so a touch
+		# screen (no Tab key) can go back to moving. Claimed so the grid does
+		# not also take it as a click on a cell.
+		get_viewport().set_input_as_handled()
+		_slide_out()
+		return
 	if _is_double_click(event):
 		if not is_open:
 			# Claimed so the grid does not also take the second click as a
@@ -134,6 +141,16 @@ func _input(event: InputEvent) -> void:
 			_slide_out()
 		else:
 			_slide_in()
+
+
+func _is_tap_outside(event: InputEvent) -> bool:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	var used := get_used_rect()
+	var tile := Vector2(tile_set.tile_size) if tile_set else Vector2.ONE
+	var painted := Rect2(Vector2(used.position) * tile, Vector2(used.size) * tile)
+	return not painted.has_point((make_input_local(click) as InputEventMouseButton).position)
 
 
 func _is_double_click(event: InputEvent) -> bool:

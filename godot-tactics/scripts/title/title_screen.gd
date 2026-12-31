@@ -61,9 +61,11 @@ func _on_option_chosen(i: int) -> void:
 	_buttons[i].grab_focus()
 
 	if i == OPTION_MULTIPLAYER:
-		# Multiplayer: GB's build only flashes the pointer here and stays on
-		# the menu (src/multiplayer/ has no networking implemented anywhere)
-		# — mirror that rather than pretending it works.
+		# Custom maps, played against the AI or a second player on the
+		# same device (scripts/multiplayer/).
+		_busy = true
+		await _fade.fade_out()
+		get_tree().change_scene_to_file(scene_paths.multiplayer_scene)
 		return
 
 	if i == OPTION_SETTINGS:
@@ -76,6 +78,7 @@ func _on_option_chosen(i: int) -> void:
 	# implemented yet either (main.c has an explicit `Future:` TODO to
 	# distinguish them once a save system exists).
 	_busy = true
+	CustomMatch.finish()
 	LevelProgress.start_new_run()
 	await _fade.fade_out()
 	# The story intro asks the player's name, then starts the battle.

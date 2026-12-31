@@ -180,6 +180,33 @@ func load_map(map_scene: PackedScene) -> void:
 	_redraw_overlay()
 	board_changed.emit()
 
+## Paints a Multiplayer CustomMap onto the ground layer in place of the
+## current board, like load_map() does for a map scene. Each cell gets the
+## tile CustomMap.tile_for() picks for its theme; rock tiles carry collision
+## in the TileSet, so is_walkable() and the pathfinding follow the map's rock.
+## Units and the chest are placed by the caller (BattleManager, or the
+## Multiplayer screen's preview).
+func load_custom_map(map: CustomMap) -> void:
+	clear_layer(BASE_LAYER)
+	for y in map.size.y:
+		for x in map.size.x:
+			var cell := Vector2i(x, y)
+			var tile := map.tile_for(cell)
+			set_cell(BASE_LAYER, cell, tile[0], tile[1], 0)
+	map_view_cells = Vector2.ZERO
+	map_markers.clear()
+	map_enemies.clear()
+	for node in _map_decor:
+		node.queue_free()
+	_map_decor.clear()
+
+	board_size = map.size
+	_rebuild_astar()
+	cursor_cell = Vector2i.ZERO
+	path_cells = []
+	_redraw_overlay()
+	board_changed.emit()
+
 func is_within_grid(cell: Vector2i) -> bool:
 	return Rect2i(Vector2i.ZERO, board_size).has_point(cell)
 
@@ -276,17 +303,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return
 	if event is InputEventMouseMotion:
-		var tile: Vector2i = local_to_map(get_local_mouse_position())
+		var tile := _event_cell(event)
 		if is_within_grid(tile):
 			_set_cursor(tile)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		# Clicking a tile both moves the cursor there and confirms it in one
 		# action, so a click always does something even if no prior
-		# mouse-motion event set the cursor on this tile yet.
-		var tile: Vector2i = local_to_map(get_local_mouse_position())
+		# mouse-motion event set the cursor on this tile yet. On a touch
+		# screen a tap arrives here as this same click.
+		var tile := _event_cell(event)
 		if is_within_grid(tile):
 			_set_cursor(tile)
 			confirm_pressed.emit(cursor_cell)
+
+
+## The cell under a pointer event, taken from the event's own position rather
+## than the last known mouse position, so a tap on a touch screen (which has
+## no hover before it) lands on the cell that was tapped.
+func _event_cell(event: InputEventMouse) -> Vector2i:
+	var local := make_input_local(event) as InputEventMouse
+	return local_to_map(local.position)
 
 
 ## Confirm is handled in _input() rather than _unhandled_input() so a focused

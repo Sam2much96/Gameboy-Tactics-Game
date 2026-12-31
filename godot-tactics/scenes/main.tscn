@@ -20,6 +20,7 @@
 [ext_resource type="Texture2D" uid="uid://c10jn5tgppkf1" path="res://character/magic_1_fx.png" id="16_magic"]
 [ext_resource type="Script" uid="uid://c5kpxgk8xbxbr" path="res://scripts/core/magic_fx.gd" id="17_mfx"]
 [ext_resource type="Script" path="res://scripts/Camera/camera_shake.gd" id="18_shake"]
+[ext_resource type="Script" path="res://scripts/core/treasure_chest.gd" id="19_chest"]
 [ext_resource type="TileSet" uid="uid://c0i0ygr5vjgfj" path="res://resources/terrain_tileset.tres" id="terrain_ts"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_vivmo"]
@@ -187,6 +188,7 @@ script = ExtResource("2_0xm2m")
 position = Vector2(40, 24)
 texture = ExtResource("7_w48qg")
 hframes = 2
+script = ExtResource("19_chest")
 
 [node name="Player" type="Sprite2D" parent="." unique_id=1012912622]
 texture_filter = 1

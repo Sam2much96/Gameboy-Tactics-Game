@@ -12,6 +12,9 @@ extends Resource
 ## which then starts the battle. The default holds even if the .tres is saved
 ## without this property.
 @export_file("*.tscn") var name_entry_scene: String = "res://scenes/name_entry.tscn"
+## The Multiplayer screen (custom maps: generate, edit, codes, play), opened
+## from the title screen and returned to after a custom battle.
+@export_file("*.tscn") var multiplayer_scene: String = "res://scenes/multiplayer.tscn"
 ## Folder of map scenes (TileMaps cut from the battle tileset) — see the
 ## LevelProgress autoload.
 @export_dir var maps_dir: String

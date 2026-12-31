@@ -64,6 +64,7 @@ controls its own unit without constants in the battle scripts.
 | `scripts/battle/enemy_ai.gd` (class `EnemyAI`) | none — GB never built an enemy | Enemy-turn movement and attacks |
 | `scripts/battle/battle_outcome.gd` (class `BattleOutcome`) | none | Win/lose presentation, result illustration and return to title |
 | `scripts/battle/battle_manager.gd` (class `BattleManager`) | `src/main.c`'s stub battle-menu handling | Turn-state orchestrator: wires signals and delegates to the battle helpers |
+| `scripts/core/treasure_chest.gd` (class `TreasureChest`) | — | The `Chest` sprite in `scenes/main.tscn`. When the player walks onto or across its cell, it refills MP and stays open for the rest of the battle ("MP REFILLED"), or stays shut if MP is already full ("CANNOT OPEN"). `BattleManager` announces the line once the walk ends. |
 | `scripts/ui/fade_overlay.gd` (class `FadeOverlay`) | `src/main.c` (`fadeout()`, `fadein()`) | Screen transitions |
 | `scripts/ui/result_screen.gd` (class `ResultScreen`) | none | Full-screen win/lose illustration shown before the return to the title screen |
 | `scripts/title/title_screen.gd` | `src/titlescreen/titlescreen.c` (`run_titlescreen()`) | Title menu, keyboard/mouse selection |
@@ -277,7 +278,9 @@ The slide then reads its own painted size back via
 `SlidingPanel._panel_height()` / `WindowPanel._painted_height()`
 (`get_used_rect().size * tile_set.tile_size`, scaled by the applied `scale.y`) so the distance always
 matches whatever's actually drawn, and `menu_toggle` (or a left mouse
-double-click, which only shows it) slides the whole node
+double-click, which only shows it; or a click/tap on the player's own cell,
+which toggles it; or a click/tap off the open panel, which closes it — the
+touch-screen controls) slides the whole node
 — tiles and buttons together — between shown/hidden positions with a
 `Tween`, mirroring `UI_ANIM_SHOWING`/`HIDING` as a plain slide rather than
 GB's row-by-row reveal.
@@ -758,6 +761,31 @@ simultaneously, so two enemies can never
       context (bringing the combined scale back down to `~3.86`, matching
       the rest of `UI_Menu`) without touching the shared scene or the title
       screen's instance, which still uses the baked-in `2`.
+
+## 7b. Multiplayer: custom maps, codes and local 2-player — `scripts/multiplayer/`
+
+The title screen's MULTIPLAYER opens `scenes/multiplayer.tscn`
+(`multiplayer_menu.gd`, which builds its UI in code). Everything there works
+on one `CustomMap`, kept in the `CustomMatch` autoload so it is still there
+after a battle.
+
+| File | Role |
+|---|---|
+| `custom_map.gd` (`CustomMap`) | The map: `MapTheme` (GRASS/DESERT/DUNGEON), size (4-16 a side), rock per cell, hero, 1-8 monsters, optional chest. `problems()` says what stops it being played (no hero, a unit walled off...). `tile_for(cell)` picks the cell's tile from `THEME_TILES` by a hash of its position, so a map always looks the same. Text format: theme line, then one row per line, `o` ground, `X` rock, `H` hero, `M` monster, `C` chest (letters only, so typeable on WriterUI). |
+| `map_code.gd` (`MapCode`) | Passwords: the map packed into bits (header, rocks as a bitmap or Rice-coded gaps, whichever is shorter, units, CRC-6), then 14 bits per 3 letters A-Z. Typical codes are 24-30 letters; `decode()` rejects mistyped codes (`last_error`). |
+| `map_generator.gd` (`MapGenerator`) | Random maps: rock clumps, hero on the left, 2-4 monsters on the right, chest in the middle; retries until `problems()` is empty, then fills unreachable ground with rock. |
+| `map_library.gd` (`MapLibrary`) | Saves maps as `user://maps/NAME.txt`; lists those plus the built-in `res://Map/Custom/*.txt` (exported through `include_filter`). |
+| `custom_match.gd` (autoload `CustomMatch`) | The map and mode (`two_player`) for the battle; `active` from PLAY until the battle ends. START on the title screen clears it. |
+| `monster_controller.gd` (`MonsterController`) | Player 2's turn: each monster in turn shows its reachable cells; tap one (or the monster to stay), then ATTACK or END TURN in the battle panel when the hero is in reach. |
+| `multiplayer_menu.gd` | The screen: board preview (a real `TacticsGrid`), tools ROCK/HERO/MONSTER/CHEST, NEW MAP, THEME, SHOW CODE (also copies it), ENTER CODE and SAVE (WriterUI keyboard), LOAD, VS CPU, 2 PLAYER, BACK. |
+
+In the battle, `BattleManager._build_custom_battle()` paints the map with
+`TacticsGrid.load_custom_map()`, places the hero and chest, and makes one copy
+of the scene's Enemy/Enemy2 per monster. There is no story narration; the
+monsters' turn is `MonsterController` (2 PLAYER) or `EnemyAI` (VS CPU); the
+battle ends with P1 WINS / P2 WINS (or YOU WIN / GAME OVER) and goes back to
+the Multiplayer screen. WriterUI's `display_group`/`display_tail` show a long
+code in groups of 3, only its end, so it fits the name box.
 
 ## 8. Where Godot deliberately differs from GB
 

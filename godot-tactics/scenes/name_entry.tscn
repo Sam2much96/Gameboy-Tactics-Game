@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cn6mvswwphyrw"]
 
-[ext_resource type="Script" path="res://scripts/title/name_entry.gd" id="1_entry"]
-[ext_resource type="PackedScene" path="res://UI/NarrationUI.tscn" id="2_narration"]
-[ext_resource type="PackedScene" path="res://UI/WriterUI.tscn" id="3_writer"]
+[ext_resource type="Script" uid="uid://cek2qq6rwfejn" path="res://scripts/title/name_entry.gd" id="1_entry"]
+[ext_resource type="PackedScene" uid="uid://cbd6vyckrv5yg" path="res://UI/NarrationUI.tscn" id="2_narration"]
+[ext_resource type="PackedScene" uid="uid://bkgwkm38i0sfb" path="res://UI/WriterUI.tscn" id="3_writer"]
 
-[node name="NameEntry" type="Node"]
+[node name="NameEntry" type="Node" unique_id=590991707]
 script = ExtResource("1_entry")
 
-[node name="NarrationUI" parent="." instance=ExtResource("2_narration")]
+[node name="NarrationUI" parent="." unique_id=1361111377 instance=ExtResource("2_narration")]
 
-[node name="WriterUI" parent="." instance=ExtResource("3_writer")]
+[node name="WriterUI" parent="." unique_id=1508071607 instance=ExtResource("3_writer")]
