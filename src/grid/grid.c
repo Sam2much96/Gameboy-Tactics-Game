@@ -1,6 +1,7 @@
 #pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
 
 #include "grid.h"
+#include "anim_vbl.h"
 #include "../UI/ui_text.h"   /* TILE_BASE, PATH_HIGHLIGHT_TILE, CURSOR_* */
 
 typedef char astar_must_hold_the_largest_map
@@ -108,6 +109,14 @@ void grid_init(const MapDef *map)
         }
 
     for (i = 0u; i < MAX_ANIMS; i++) { anim_timer[i] = 0u; anim_frame[i] = 0u; }
+    anim_vbl_install();
+    anim_vbl_dst = 0;
+    /* A tile animated from a separate tileset starts on that tileset's
+       first frame, not on the map tileset's art. */
+    for (i = 0u; i < cur_atlas->anim_count && i < MAX_ANIMS; i++)
+        if (cur_atlas->anims[i].frames)
+            set_bkg_data((uint8_t)(TILE_BASE + cur_atlas->anims[i].tile * 4u), 4u,
+                         cur_atlas->anims[i].frames);
 
     cam_max_x = CELL_PX_X(map_w) - SCREEN_PX_W;
     cam_max_y = CELL_PX_Y(map_h) - SCREEN_PX_H;
@@ -270,26 +279,46 @@ uint8_t grid_oam_pos(uint16_t wx, uint16_t wy, uint8_t *ox, uint8_t *oy)
 }
 
 /* Animated tiles: copy the frame's art over the painted tile's VRAM. */
+/* Copy one 16x16 tile's art (4 VRAM tiles, 64 bytes) into map tile `tile`
+   at the next VBlank (anim_vbl.c).  BKG tile data is in 0x8800 mode in
+   battle: tile 128 is at 0x8800. */
+static void anim_copy(uint8_t tile, const uint8_t *src)
+{
+    anim_vbl_src = src;
+    anim_vbl_dst = (uint8_t *)(0x8800u +
+                   (uint16_t)(TILE_BASE - 128u + tile * 4u) * 16u);
+}
+
 static void tick_anims(void)
 {
-    uint8_t i, n = cur_atlas->anim_count;
+    uint8_t i, n = cur_atlas->anim_count, copied = 0u;
     const TileAnim *a;
     if (n > MAX_ANIMS) n = MAX_ANIMS;
     for (i = 0u; i < n; i++) {
         a = &cur_atlas->anims[i];
         if (++anim_timer[i] < a->period) continue;
+        if (copied || anim_vbl_dst) {  /* one tile per VBlank: this one waits */
+            anim_timer[i] = a->period - 1u;
+            continue;
+        }
         anim_timer[i] = 0u;
-        anim_frame[i] ^= 1u;
-        set_bkg_data((uint8_t)(TILE_BASE + a->tile * 4u), 4u,
-                     cur_atlas->tiles +
-                     (uint16_t)(anim_frame[i] ? a->frame_b : a->frame_a) * 64u);
+        copied = 1u;
+        if (a->frames) {
+            /* a separate tileset: its frames in order, round and round */
+            if (++anim_frame[i] >= a->frame_count) anim_frame[i] = 0u;
+            anim_copy(a->tile, a->frames + (uint16_t)anim_frame[i] * 64u);
+        } else {
+            anim_frame[i] ^= 1u;
+            anim_copy(a->tile, cur_atlas->tiles +
+                      (uint16_t)(anim_frame[i] ? a->frame_b : a->frame_a) * 64u);
+        }
     }
 }
 
 uint8_t grid_tick(void)
 {
     uint8_t moved = 0u;
-    /* Scroll registers first, while still in VBlank. */
+    /* Scroll registers and animated tiles first, while still in VBlank. */
     move_bkg((uint8_t)cam_x, (uint8_t)cam_y);
     tick_anims();
     if (!camera_settled()) {

@@ -8,6 +8,7 @@
 #include "Waterfall_tiles.h"
 #include "Waterfall.h"
 #include "waterfall_sfx.h"
+#include "../../characters/Waterfall_Tileset.h"   /* WaterfallTiles[] */
 
 /* One entry per 16x16 Waterfall_tiles tile, in GBTD order.  The map's
    collision comes from Waterfall_collision below; this table sets the
@@ -78,11 +79,14 @@ static const uint8_t Waterfall_collision[] = {
 MAP_COLLISION_CHECK(waterfall_tiles, Waterfall_collision,
                     Waterfall_mapWidth, Waterfall_mapHeight)
 
-/* The map paints tile 1 (waterfall) and tile 30 (river); each flips to its
-   second frame and back. */
+/* The map paints tile 1 (waterfall) and tile 30 (river).  The waterfall
+   flows through the 8 frames of its own tileset, WaterfallTiles in
+   characters/Waterfall_Tileset.c (from tiles/waterfalls_tiles.gbr), one every
+   6 frames; the river flips between tiles 30 and 31. */
+#define WATERFALL_FRAMES 8u
 static const TileAnim Waterfall_anims[] = {
-    {  1u,  1u,  2u, 12u },   /* waterfall: tiles 1 & 2   */
-    { 30u, 30u, 31u, 24u },   /* river:     tiles 30 & 31 */
+    {  1u,  0u,  0u,  6u, WaterfallTiles, WATERFALL_FRAMES },  /* waterfall */
+    { 30u, 30u, 31u, 24u, 0, 0u },                             /* river     */
 };
 
 const MapAtlas waterfall_tiles_atlas = {

@@ -68,10 +68,14 @@ A map that has its own tileset lives in a folder, `src/Maps/<dir>/`, with:
 
 - **the collision table**, one `TILE_SOLID` / `TILE_WALKABLE` per tile, in GBTD
   order;
-- **animated tiles**: `{ tile, frame_a, frame_b, period }`. Cells painted with
-  `tile` swap between the art of `frame_a` and `frame_b` every `period`
-  frames (60 = one second). The waterfall uses `{ 1, 1, 2, 12 }` for the
-  waterfall and `{ 30, 30, 31, 24 }` for the river;
+- **animated tiles**: `{ tile, frame_a, frame_b, period, frames, frame_count }`.
+  Cells painted with `tile` change their art every `period` frames (60 = one
+  second): between tiles `frame_a` and `frame_b` of the map's tileset, or,
+  when `frames` is set, through the `frame_count` tiles of a separate GBTD
+  tileset (16×16, "All tiles as one unit"), in order. The waterfall map
+  plays its waterfall (tile 1) through the 8 frames of `WaterfallTiles`
+  (`src/characters/Waterfall_Tileset.c`, from `tiles/waterfalls_tiles.gbr`),
+  one every 6 frames, and flips its river between tiles 30 and 31;
 - **start cells** for the player and the enemies (the nearest open cell is
   used if one is solid).
 - optionally, **a per-cell collision grid**, one `TILE_SOLID` / `TILE_WALKABLE`

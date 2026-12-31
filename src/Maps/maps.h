@@ -39,13 +39,19 @@
 
 typedef struct { uint8_t x, y; } MapCell;
 
-/* An animated tile: cells painted with `tile` alternate between the art of
-   frame_a and frame_b, swapping every `period` frames (60 = one second). */
+/* An animated tile: cells painted with `tile` change their art every
+   `period` frames (60 = one second), either
+     - between two tiles of the map's own tileset, frame_a and frame_b; or
+     - through the `frame_count` 16x16 tiles of a separate GBTD tileset,
+       `frames` (exported like a map tileset: "All tiles as one unit"), in
+       order, then from the first again.  frame_a and frame_b are unused. */
 typedef struct {
-    uint8_t tile;
-    uint8_t frame_a;
-    uint8_t frame_b;
-    uint8_t period;
+    uint8_t        tile;
+    uint8_t        frame_a;
+    uint8_t        frame_b;
+    uint8_t        period;
+    const uint8_t *frames;       /* 0 = use frame_a / frame_b              */
+    uint8_t        frame_count;
 } TileAnim;
 
 typedef struct {

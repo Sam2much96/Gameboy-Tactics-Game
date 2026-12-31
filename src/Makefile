@@ -71,10 +71,10 @@ OBJS = main.o fade.o characters/tileset.o levels/level1.o \
        Dialogue/dialog.o Dialogue/dialog_data.o \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
        UI/battle_menu.o UI/dialogue.o UI/NarrationUI/narration.o \
-       pathfinding/astar.o grid/grid.o \
+       pathfinding/astar.o grid/grid.o grid/anim_vbl.o \
        Maps/maps.o Maps/tile_atlas.o $(MAP_OBJS) \
        characters/unit.o characters/unit_stats.o \
-       characters/player_anim.o \
+       characters/player_anim.o characters/Waterfall_Tileset.o \
        weapons/weapon_fx.o \
        battle/battle.o \
        Art/defeated_screen.o Art/Defeated_illustration_final.o \
@@ -126,13 +126,14 @@ UI/dialogue.o: UI/dialogue.c UI/dialogue.h UI/battle_menu.h \
                    UI/ui_text.h UI/dialogue_ui/DialogueBox.c \
                    UI/dialogue_ui/DialogueBox.h
 pathfinding/astar.o: pathfinding/astar.c pathfinding/astar.h
-grid/grid.o: grid/grid.c grid/grid.h pathfinding/astar.h \
+grid/anim_vbl.o: grid/anim_vbl.c grid/anim_vbl.h
+grid/grid.o: grid/grid.c grid/grid.h grid/anim_vbl.h pathfinding/astar.h \
                  UI/ui_text.h Maps/maps.h Maps/tile_atlas.h sounds/sfx.h
 Maps/maps.o: Maps/maps.c Maps/maps.h sounds/sfx.h Maps/map_list.h \
                  Dialogue/dialog.h Dialogue/dialog_data.h \
                  $(MAP_SRCS:.c=.h) $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
 $(MAP_SRCS:.c=.o): Maps/%.o: Maps/%.h
-$(MAP_DIR_SRCS:.c=.o): Maps/maps.h sounds/sfx.h $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
+$(MAP_DIR_SRCS:.c=.o): Maps/maps.h sounds/sfx.h characters/Waterfall_Tileset.h $(wildcard $(addsuffix /*.h,$(MAP_DIRS)))
 
 # Regenerated every build from the maps on disk, but only rewritten when the
 # list changes, so maps.o rebuilds exactly when a map is added or removed.
