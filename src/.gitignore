@@ -9,6 +9,8 @@
 /output.*
 /Maps/map_list.h
 /sounds/*_gbt.c
+/Dialogue/dialog_data.c
+/Dialogue/dialog_data.h
 /sounds/.mod2gbt_*/
 *.o
 *.asm

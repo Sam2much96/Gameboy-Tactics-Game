@@ -63,8 +63,12 @@ SONG_SRCS := $(SONG_NAMES:%=sounds/%_gbt.c)
 SONG_OBJS := $(SONG_SRCS:.c=.o)
 SONG_BANK := 2
 
+# The story: Dialogue/Dialog.ink, converted to C by Dialogue/ink2c.py.
+PYTHON ?= python3
+
 OBJS = main.o fade.o characters/tileset.o levels/level1.o \
        sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
+       Dialogue/dialog.o Dialogue/dialog_data.o \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
        UI/battle_menu.o UI/dialogue.o \
        pathfinding/astar.o grid/grid.o \
@@ -93,6 +97,15 @@ main.o: main.c sounds/Sounds.h fade.h battle/battle.h \
 fade.o: fade.c fade.h
 sounds/Sounds.o: sounds/Sounds.c sounds/Sounds.h sounds/sfx.h gbt_player.h
 sounds/sfx.o: sounds/sfx.c sounds/sfx.h gbt_player.h
+Dialogue/dialog.o: Dialogue/dialog.c Dialogue/dialog.h Dialogue/dialog_data.h
+Dialogue/dialog_data.o: Dialogue/dialog_data.c Dialogue/dialog_data.h
+
+# Regenerated whenever Dialog.ink or the converter changes; edit the .ink.
+Dialogue/dialog_data.c: Dialogue/Dialog.ink Dialogue/ink2c.py
+	$(PYTHON) Dialogue/ink2c.py Dialogue/Dialog.ink $@
+Dialogue/dialog_data.h: Dialogue/dialog_data.c
+# Any file may include Dialogue/dialog.h, so generate the story first.
+$(filter-out Dialogue/dialog_data.o,$(OBJS)): | Dialogue/dialog_data.h
 characters/tileset.o: characters/tileset.c characters/tileset.h
 levels/level1.o: levels/level1.c levels/level1.h
 UI/UI.o: UI/UI.c UI/UI.h
@@ -220,6 +233,7 @@ clean:
 	rm -f $(TARGET) my_game.ihx my_game.map my_game.noi my_game.sym Maps/map_list.h
 	rm -f output.c output.h output.o output.lst output.sym output.asm
 	rm -f sounds/*_gbt.c
+	rm -f Dialogue/dialog_data.c Dialogue/dialog_data.h
 	find . -type f \( -name '*.o' -o -name '*.lst' -o -name '*.sym' -o -name '*.asm' \) -delete
 	find . -type f -name '*.map' -delete
 

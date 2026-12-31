@@ -30,3 +30,15 @@ atlas, `Maps/maps.h`). The waterfall map has one: rushing water,
 (`_waterfall_sfx` in `my_game.noi`) to change while the game runs. It holds
 the noise channel the whole round, so the song's drums are silent on that
 map; a hit interrupts it, and it stops when the round ends.
+
+## Dialogue
+
+The story is `Dialogue/Dialog.ink`, the same ink file the Godot version
+reads. `make` converts it to C with `Dialogue/ink2c.py` whenever it changes
+(into `Dialogue/dialog_data.c/.h`, which aren't committed), and
+`Dialogue/dialog.c` plays it like Godot's `ink_story.gd`: `dialog_start()` a
+knot, then `dialog_next()` gives each line with `{player_name}` filled in,
+or a tag such as `# ask_name` (see `Dialogue/dialog.h`). The converter stops
+the build with the line number if a line uses an undeclared variable,
+diverts to a knot that doesn't exist, or has non-ASCII text. The GB font
+only has letters, digits, `/` and `,`; other punctuation shows as a space.
