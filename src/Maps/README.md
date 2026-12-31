@@ -7,6 +7,7 @@ each tile, and the order the maps are played in.
 |---|---|
 | `Grass.c`, `Map_1.c`, … (with their `.h`) | Maps exported from GBMB, drawn with the shared battle tileset. Every `.c` file here except `maps.c` and `tile_atlas.c` is a map, and is used automatically. |
 | `waterfall_tiles/` | A map folder: a map with its own tileset, collision table, animated tiles and start cells (see "Map folders"). |
+| `Dungeon/` | A map folder: the dungeon, a walled 10×10 room where only the boss (Boss_2) fights. |
 | `tile_atlas.c`, `tile_atlas.h` | The tile atlas for the shared tileset: one solid / walkable flag per 16×16 tile. |
 | `maps.c`, `maps.h` | The list of maps and `maps_next()`, which steps through them. |
 | `order.txt` | The order the maps are played in. |
@@ -78,6 +79,10 @@ A map that has its own tileset lives in a folder, `src/Maps/<dir>/`, with:
   one every 6 frames, and flips its river between tiles 30 and 31;
 - **start cells** for the player and the enemies (the nearest open cell is
   used if one is solid).
+- optionally, **its own enemies**: a list of `{ kind, { x, y } }`
+  (`MAP_UNIT_ENEMY`, `MAP_UNIT_BOSS_1`, `MAP_UNIT_BOSS_2`; at most 2). Without
+  one, the map gets the usual enemy and boss_1 on its enemy start cell. The
+  dungeon lists only `MAP_UNIT_BOSS_2`, at (7,7).
 - optionally, **a per-cell collision grid**, one `TILE_SOLID` / `TILE_WALKABLE`
   per map cell, row by row, used instead of the tile table when the same tile
   should block in one place and not in another. The waterfall has one
@@ -139,14 +144,15 @@ its folder name (`waterfall_tiles`). Now:
 
 1. `Map_1`: desert
 2. `Grass`: grass
-3. `waterfall_tiles`: the scrolling waterfall map, last
+3. `waterfall_tiles`: the scrolling waterfall map
+4. `Dungeon`: the dungeon and its boss, last
 
 `Desert2` isn't listed, so it isn't played; add its name to play it again.
 
 - **Starting a game** from the title screen starts on the first map.
 - **Winning a round** shows the end illustration, then starts the next round
   straight away on the next map, with the player's HP and MP restored.
-- **Winning the last map** (the waterfall) shows the end illustration, then
+- **Winning the last map** (the dungeon) shows the end illustration, then
   returns to the title screen; the next game starts from the first map.
 - **Losing a round** shows the end illustration, then returns to the title
   screen; the next game starts from the first map again.

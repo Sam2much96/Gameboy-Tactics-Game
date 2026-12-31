@@ -1,4 +1,5 @@
-#pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
+/* In bank 0 (no bank pragma): map data the battle code (bank 1) and the
+   tile-animation interrupt read directly; bank 1 has no room for it. */
 
 #include "maps.h"
 #include "../Dialogue/dialog.h"

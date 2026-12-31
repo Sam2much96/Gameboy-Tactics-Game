@@ -39,6 +39,16 @@
 
 typedef struct { uint8_t x, y; } MapCell;
 
+/* An enemy a map puts on the field (MapAtlas.enemies): which kind, and the
+   cell it starts on (the nearest open cell if that one is taken). */
+#define MAP_UNIT_ENEMY   0u   /* Enemy1, ENEMY_STATS                         */
+#define MAP_UNIT_BOSS_1  1u   /* boss_1's art, ENEMY_STATS                   */
+#define MAP_UNIT_BOSS_2  2u   /* Boss_2: the dungeon's boss (battle/boss.c)  */
+typedef struct {
+    uint8_t kind;
+    MapCell start;
+} MapEnemy;
+
 /* An animated tile: cells painted with `tile` change their art every
    `period` frames (60 = one second), either
      - between two tiles of the map's own tileset, frame_a and frame_b; or
@@ -70,6 +80,10 @@ typedef struct {
     const AmbientSfx *ambient;    /* optional: a background sound on the
                                      noise channel while the map is on
                                      screen (sounds/sfx.h); 0 = none        */
+    const MapEnemy *enemies;      /* optional: who fights on this map, and
+                                     where; 0 = the usual enemy and boss_1,
+                                     both from enemy_start                 */
+    uint8_t         enemy_count;  /* at most 2 (ENEMY_COUNT in battle.c)   */
 } MapAtlas;
 
 typedef struct {

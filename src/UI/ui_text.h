@@ -28,6 +28,9 @@
    tiles 40- 71:  Weapons[]              (32 tiles: 8 frames × 4 sub-tiles)
    tile      72:  grid cursor corner     ( 1 tile, flipped ×4 into a 16×16 box)
    tiles 73- 88:  Boss_1[]               (16 tiles: 4 frames × 4 sub-tiles)
+   tiles 89-120:  Boss_2[]               (32 tiles: 2 sets × 4 frames × 4)
+   tiles121-126:  MagicFX[]              ( 6 tiles: 6 8×8 frames)
+   (all loaded by characters/sprite_art.c)
    The _Static_asserts below stop the build if either side outgrows its
    128 tiles.
    ──────────────────────────────────────────────────────────────────────── */
@@ -46,7 +49,9 @@
 #define WEAPON_TILE_BASE   (ENEMY_TILE_BASE + 16u)    /* 8 frames × 4 sub-tiles */
 #define CURSOR_TILE_BASE   (WEAPON_TILE_BASE + 32u)
 #define BOSS_TILE_BASE     (CURSOR_TILE_BASE + 1u)    /* 4 frames × 4 sub-tiles */
-#define SPRITE_TILES_USED  (BOSS_TILE_BASE + 16u)
+#define BOSS2_TILE_BASE    (BOSS_TILE_BASE + 16u)     /* 2 sets × 4 frames × 4  */
+#define MAGIC_TILE_BASE    (BOSS2_TILE_BASE + 32u)    /* 6 8×8 frames          */
+#define SPRITE_TILES_USED  (MAGIC_TILE_BASE + 6u)
 
 /* SDCC only warns on a failed _Static_assert, so these use arrays whose
    size goes negative instead. */
@@ -63,6 +68,7 @@ typedef char battle_sprite_tiles_must_fit_below_128
 #define CURSOR_OAM_BASE   8
 #define POINTER_OAM_BASE  12
 #define ENEMY_OAM_BASE    16
+#define MAGIC_OAM         24   /* after 2 enemies (ENEMY_MAX in battle.c) */
 
 /* Tile arrays defined in ui_text.c (included from the respective data files). */
 extern unsigned char UI_Tiles[];

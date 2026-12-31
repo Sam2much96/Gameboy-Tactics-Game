@@ -5,11 +5,7 @@
 #include "../UI/ui_text.h"     /* PLAYER/ENEMY/BOSS_TILE_BASE */
 #include "../sounds/sfx.h"     /* sfx_hit */
 
-#include "player.c"            /* Player[] tile data */
-#include "Enemy1.h"
-#include "Enemy1.c"            /* Enemy[] tile data */
-#include "boss_1.h"
-#include "boss_1.c"            /* Boss_1[] tile data */
+#include "sprite_art.h"       /* the sprites' art, in bank 3 */
 
 #define SPRITE_SIZE 8u
 
@@ -28,9 +24,7 @@ static const uint8_t ENEMY_DIR_FRAME[4] = {
 
 void unit_load_tiles(void)
 {
-    set_sprite_data(PLAYER_TILE_BASE, 16u, Player);
-    set_sprite_data(ENEMY_TILE_BASE,  16u, Enemy);
-    set_sprite_data(BOSS_TILE_BASE,   16u, Boss_1);
+    sprite_art_load();   /* player, enemies, bosses, sword, magic */
 }
 
 static void apply_frame(Unit *u)
@@ -39,7 +33,8 @@ static void apply_frame(Unit *u)
         player_anim_set_dir(&player_anim, u->facing);
         player_anim_apply(&player_anim);
     } else {
-        uint8_t base = u->tile_base + ENEMY_DIR_FRAME[u->facing] * 4u;
+        uint8_t base = u->tile_base + u->frame_set * 16u +
+                       ENEMY_DIR_FRAME[u->facing] * 4u;
         /* GBTD column-major sub-tile order: +0=TL, +1=BL, +2=TR, +3=BR.
            OAM slot layout: 0=TL, 1=TR, 2=BL, 3=BR → cross-wire +1↔+2. */
         set_sprite_tile(u->spr.spriteids[0], base + 0u);
@@ -65,6 +60,7 @@ void unit_init(Unit *u, Faction faction, const UnitStats *s,
     u->gy      = gy;
     u->facing  = DIR_DOWN;
     u->visible = 1u;
+    u->frame_set = 0u;
 
     u->spr.width  = 16u;
     u->spr.height = 16u;
@@ -124,6 +120,12 @@ void unit_refresh(Unit *u)
 void unit_set_facing(Unit *u, PlayerDir dir)
 {
     u->facing = dir;
+    apply_frame(u);
+}
+
+void unit_set_frame_set(Unit *u, uint8_t s)
+{
+    u->frame_set = s;
     apply_frame(u);
 }
 

@@ -12,6 +12,8 @@
 #include "../UI/dialogue.h"
 #include "../characters/unit.h"
 #include "../weapons/weapon_fx.h"
+#include "../weapons/magic_fx.h"
+#include "boss.h"
 #include "../Art/defeated_screen.h"
 #include "../Maps/maps.h"
 #include "../UI/NarrationUI/narration.h"
@@ -44,25 +46,35 @@ typedef enum { PLAYER_TURN, BUSY, ENEMY_TURN, GAME_OVER } TurnState;
 #define ATTACK_HOLD         18u  // player's attack pose (play_attack, 0.3 s)
 #define DEFEAT_FLASH_COUNT  5u
 #define DEFEAT_FLASH_TIME   5u   // VBLs per on/off half-flash (0.08 s)
+#define BOSS_PAUSE          48u  // after a boss's stage change / attack (0.8 s)
+#define PHASE_FLASH_COUNT   4u   // boss flickers on a stage change...
+#define PHASE_FLASH_TIME    6u   // ...0.1 s off, 0.1 s on
 
-/* One row per enemy: stats, sprite art.  Mirrors main.tscn's Enemy and
-   Enemy2, which both sit on one cell (the map's enemy_start); the second
-   gets un-stacked by find_free_cell() just as Godot does for a freshly
-   duplicated node.  On the GB, that second slot is the boss_1 character
-   (same stats as the regular enemy, different art).
-   Add a row to add an enemy (4 OAM slots each from ENEMY_OAM_BASE; the GB
-   shows at most 10 sprites per scanline, i.e. 5 units side by side,
-   cursor and sword included). */
+/* Each kind of enemy a map can list (MAP_UNIT_* in Maps/maps.h): its stats
+   and sprite art. */
 typedef struct {
     const UnitStats *stats;
     uint8_t          tile_base;
-} EnemySpawn;
+} EnemyKind;
 
-static const EnemySpawn ENEMY_SPAWNS[] = {
-    { &ENEMY_STATS, ENEMY_TILE_BASE },
-    { &ENEMY_STATS, BOSS_TILE_BASE  },
+static const EnemyKind ENEMY_KINDS[] = {
+    { &ENEMY_STATS, ENEMY_TILE_BASE },   /* MAP_UNIT_ENEMY  */
+    { &ENEMY_STATS, BOSS_TILE_BASE  },   /* MAP_UNIT_BOSS_1 */
+    { &BOSS2_STATS, BOSS2_TILE_BASE },   /* MAP_UNIT_BOSS_2 */
 };
-#define ENEMY_COUNT ((uint8_t)(sizeof(ENEMY_SPAWNS) / sizeof(ENEMY_SPAWNS[0])))
+
+/* Who fights on a map that doesn't list its own enemies: main.tscn's Enemy
+   and Enemy2, both on the map's enemy_start (the second gets un-stacked by
+   find_free_cell(), as Godot does for a freshly duplicated node).  On the
+   GB, that second one is the boss_1 character (same stats, other art). */
+static const MapEnemy DEFAULT_ENEMIES[] = {
+    { MAP_UNIT_ENEMY,  { 0u, 0u } },
+    { MAP_UNIT_BOSS_1, { 0u, 0u } },
+};
+
+/* Enemy slots: 4 OAM slots each from ENEMY_OAM_BASE, up to MAGIC_OAM.  A map
+   with fewer enemies leaves the rest empty (no HP, hidden). */
+#define ENEMY_COUNT 2u
 
 // ─────────────────────────────────────────────
 // STATE
@@ -74,6 +86,10 @@ static TurnState state;
 static uint8_t   battle_over;
 static uint8_t   player_won;    // set by end_battle(): 1 = GAME WON, 0 = GAME OVER
 static uint8_t   current_map = MAP_NONE;   // index into MAPS[]; the next one each round
+
+static Unit         *boss;       // the stage boss on this map, or 0
+static BossPhaseInfo boss_phase;
+static uint8_t       boss_anim_timer;
 
 static AStarPos move_path[ASTAR_MAX_PATH];
 static AStarPos blockers[ENEMY_COUNT + 1u];
@@ -106,6 +122,7 @@ static void world_refresh(void)
     for (i = 0u; i < ENEMY_COUNT; i++) unit_refresh(&enemies[i]);
     cursor_draw();
     weapon_fx_refresh();
+    magic_fx_refresh();
 }
 
 static void world_hide(void)
@@ -115,6 +132,17 @@ static void world_hide(void)
     for (i = 0u; i < ENEMY_COUNT; i++) unit_hide_sprites(&enemies[i]);
     cursor_hide();
     weapon_fx_hide();
+    magic_fx_hide();
+}
+
+/* Godot's BossUnit._process(): the boss switches between its two sets of
+   frames every phase's anim time, so it moves even while standing. */
+static void boss_anim_tick(void)
+{
+    if (!boss || !boss->visible || menu_is_open()) return;
+    if (++boss_anim_timer < boss_phase.anim_frames) return;
+    boss_anim_timer = 0u;
+    unit_set_frame_set(boss, boss->frame_set ^ 1u);
 }
 
 static void battle_frame(void)
@@ -126,6 +154,8 @@ static void battle_frame(void)
     if (menu_tick() == MENU_EVT_CLOSED) world_show();
     dialogue_tick();
     weapon_fx_tick();
+    magic_fx_tick();
+    boss_anim_tick();
     /* Advance multi-frame animations (walk, attack) at their defined speeds. */
     player_anim_tick(&player_anim);
     music_update();
@@ -342,6 +372,18 @@ static void wait_for_swing(void)
     while (weapon_fx_playing()) battle_frame();
 }
 
+/* The magic burst on `target` (Godot's MagicFx.play_at).  The burst is an
+   8x8 sprite and the GB draws the leftmost of two overlapping sprites on
+   top, so the target would hide most of it: the target is hidden while it
+   plays and the burst stands in its place. */
+static void play_magic(Unit *target)
+{
+    unit_hide_sprites(target);
+    magic_fx_play(target->wx, target->wy);
+    while (magic_fx_playing()) battle_frame();
+    unit_place(target);
+}
+
 // ─────────────────────────────────────────────
 // PLAYER TURN — Godot's _on_confirm_pressed / _on_action_chosen
 // ─────────────────────────────────────────────
@@ -409,14 +451,14 @@ static void try_player_attack(uint8_t is_magic)
     close_menu_and_wait();
 
     unit_face_towards(&player, target->gx, target->gy);
-    // weapons is a sword — only the physical ATTACK gets the swing effect;
-    // MAGIC has no matching art yet.
+    // ATTACK swings the sword; MAGIC plays the burst on the target.
     if (!is_magic) weapon_fx_play(player.wx, player.wy, player.facing);
     damage = is_magic ? MAGIC_DAMAGE : melee_damage(&player, target);
     if (is_magic) player.mp -= MAGIC_COST;
     unit_take_damage(target, damage);
 
     play_attack(&player);
+    if (is_magic) play_magic(target);
     wait_for_swing();
     menu_set_stats(&player);
 
@@ -462,9 +504,87 @@ static void on_action(uint8_t idx)
 // block), then attack if adjacent.
 // ─────────────────────────────────────────────
 
+/* Walk enemy `e` up to `range` cells toward a free cell next to the player
+   (other enemies and the player block): Godot's _walk_toward_player(). */
+static void walk_toward_player(Unit *e, uint8_t range)
+{
+    uint8_t n, steps, tx, ty;
+    adjacent_cell_near(player.gx, player.gy, e->gx, e->gy, &tx, &ty);
+    n = living_enemy_cells(e, blockers);
+    blockers[n].x = player.gx;
+    blockers[n].y = player.gy;
+    n++;
+    steps = grid_compute_path(e->gx, e->gy, tx, ty, blockers, n, move_path);
+    if (steps > range + 1u) steps = range + 1u;
+    if (steps > 1u) walk_path(e, move_path, steps);
+}
+
+/* The boss's turn: Godot's EnemyAI._boss_turn() and _boss_attack().  First
+   it moves to the stage its HP has reached (announced, with a flicker:
+   stronger stats, new attacks).  Then it uses the best attack of its stage
+   that reaches the player; when none does, it walks toward the player and
+   tries again from where it stops. */
+static void boss_turn(Unit *e)
+{
+    BossAttackInfo a;
+    uint8_t atk, i, damage, healed;
+    int16_t d;
+    char   *p;
+
+    if (boss_update_phase(e->hp, e->max_hp)) {
+        boss_phase_info(&boss_phase);
+        e->atk = BOSS2_STATS.atk + boss_phase.atk_bonus;
+        e->def = BOSS2_STATS.def + boss_phase.def_bonus;
+        announce(boss_phase.title);
+        for (i = 0u; i < PHASE_FLASH_COUNT; i++) {
+            unit_hide_sprites(e);
+            wait_frames(PHASE_FLASH_TIME);
+            unit_place(e);
+            wait_frames(PHASE_FLASH_TIME);
+        }
+        wait_frames(BOSS_PAUSE);
+    }
+    boss_tick_cooldowns();
+
+    atk = boss_choose_attack(grid_distance(e->gx, e->gy, player.gx, player.gy));
+    if (atk == BOSS_NO_ATTACK) {
+        walk_toward_player(e, BOSS_MOVE_RANGE + boss_phase.move_bonus);
+        atk = boss_choose_attack(grid_distance(e->gx, e->gy, player.gx, player.gy));
+    }
+    if (atk == BOSS_NO_ATTACK) return;
+
+    boss_attack_info(atk, &a);
+    unit_face_towards(e, player.gx, player.gy);
+    if (!a.burst) weapon_fx_play(e->wx, e->wy, e->facing);
+
+    // max(1, ATK + power - DEF), DEF ignored by a piercing attack
+    d = (int16_t)e->atk + a.power - (a.pierce ? 0 : (int16_t)player.def);
+    damage = (d < 1) ? 1u : (uint8_t)d;
+    unit_take_damage(&player, damage);
+    if (a.burst) play_magic(&player);
+    else         wait_for_swing();
+
+    healed = (uint8_t)((uint16_t)damage * a.drain_pct / 100u);
+    e->hp = (e->hp + healed > e->max_hp) ? e->max_hp : (uint8_t)(e->hp + healed);
+    boss_used_attack(atk);
+    menu_set_stats(&player);
+
+    p = ui_str_cat(msg_buf, a.title);
+    p = ui_str_cat(p, " ");
+    p = ui_str_u8(p, damage);
+    p = ui_str_cat(p, " DMG");
+    if (healed) {
+        p = ui_str_cat(p, " +");
+        p = ui_str_u8(p, healed);
+        ui_str_cat(p, " HP");
+    }
+    announce(msg_buf);
+    wait_frames(BOSS_PAUSE);
+}
+
 static void start_enemy_turn(void)
 {
-    uint8_t i, n, steps, tx, ty;
+    uint8_t i;
     Unit   *e;
 
     state = ENEMY_TURN;
@@ -477,16 +597,12 @@ static void start_enemy_turn(void)
 
         // Bring the acting enemy into view first.
         camera_show_cell(e->gx, e->gy);
-        if (grid_distance(e->gx, e->gy, player.gx, player.gy) > 1u) {
-            adjacent_cell_near(player.gx, player.gy, e->gx, e->gy, &tx, &ty);
-            n = living_enemy_cells(e, blockers);
-            blockers[n].x = player.gx;
-            blockers[n].y = player.gy;
-            n++;
-            steps = grid_compute_path(e->gx, e->gy, tx, ty, blockers, n, move_path);
-            if (steps > ENEMY_MOVE_RANGE + 1u) steps = ENEMY_MOVE_RANGE + 1u;
-            if (steps > 1u) walk_path(e, move_path, steps);
+        if (e == boss) {
+            boss_turn(e);
+            continue;
         }
+        if (grid_distance(e->gx, e->gy, player.gx, player.gy) > 1u)
+            walk_toward_player(e, ENEMY_MOVE_RANGE);
         if (grid_distance(e->gx, e->gy, player.gx, player.gy) <= 1u) {
             unit_face_towards(e, player.gx, player.gy);
             weapon_fx_play(e->wx, e->wy, e->facing);
@@ -563,6 +679,8 @@ static void load_scene(void)
     AStarPos occupied[ENEMY_COUNT + 1u];
     AStarPos c;
     const MapDef *map = &MAPS[current_map];
+    const MapEnemy *roster;
+    uint8_t count, kind;
 
     // BKG/Window tile data in 0x8800 mode, so the map tileset (BKG tiles
     // 128-255) and the sprites (sprite tiles 0-127) don't share VRAM — see
@@ -580,6 +698,7 @@ static void load_scene(void)
 
     unit_load_tiles();
     weapon_fx_init();
+    magic_fx_init();
 
     // The map's tileset at TILE_BASE and each cell's collision from its
     // atlas; drawn below, once the camera knows where the player is.
@@ -599,13 +718,35 @@ static void load_scene(void)
     occupied[0].x = player.gx;
     occupied[0].y = player.gy;
     n = 1u;
+    // The map's own list of enemies, or the usual pair on its enemy_start.
+    roster = map->atlas->enemies ? map->atlas->enemies : DEFAULT_ENEMIES;
+    count  = map->atlas->enemies ? map->atlas->enemy_count : 2u;
+    if (count > ENEMY_COUNT) count = ENEMY_COUNT;
+    boss = 0;
     for (i = 0u; i < ENEMY_COUNT; i++) {
-        c.x = map->atlas->enemy_start.x;
-        c.y = map->atlas->enemy_start.y;
+        kind = (i < count) ? roster[i].kind : MAP_UNIT_ENEMY;
+        if (map->atlas->enemies && i < count) {
+            c.x = roster[i].start.x;
+            c.y = roster[i].start.y;
+        } else {
+            c.x = map->atlas->enemy_start.x;
+            c.y = map->atlas->enemy_start.y;
+        }
         c = find_free_cell(c, occupied, n);
-        unit_init(&enemies[i], FACTION_ENEMY, ENEMY_SPAWNS[i].stats,
-                  ENEMY_SPAWNS[i].tile_base,
+        unit_init(&enemies[i], FACTION_ENEMY, ENEMY_KINDS[kind].stats,
+                  ENEMY_KINDS[kind].tile_base,
                   ENEMY_OAM_BASE + i * 4u, c.x, c.y);
+        if (i >= count) {               // an empty slot: no one there
+            enemies[i].hp = 0u;
+            enemies[i].visible = 0u;
+            continue;
+        }
+        if (kind == MAP_UNIT_BOSS_2) {  // the stage boss (battle/boss.c)
+            boss = &enemies[i];
+            boss_init();
+            boss_phase_info(&boss_phase);
+            boss_anim_timer = 0u;
+        }
         occupied[n++] = c;
     }
 

@@ -58,3 +58,38 @@ drawn by `UI/NarrationUI/narration.c`), as in the Godot version:
 Each line types out with a tick sound (`TEXT_SFX_*` in `sounds/Sounds.h`); A
 shows the whole line, then A goes on to the next. The units are hidden while
 the box is up. Tags such as `# ask_name` are skipped for now.
+
+## The dungeon boss
+
+The 4th map, `Maps/Dungeon/`, is a walled room (its `atlas.c` makes the
+walls solid) where only the boss, `characters/Boss_2.c`, fights. Its rules
+come from the Godot version's `boss_unit.gd`, `boss_phase.gd`,
+`boss_attack.gd`, `boss_2.tscn` and the `boss_attacks` resources, and live in
+`battle/boss.c` (the numbers) and `boss_turn()` in `battle/battle.c` (the
+turn):
+
+| Stage | From HP | Bonus | Attacks, best first |
+|---|---|---|---|
+| 1 | 100% | | CLAW |
+| 2, "STAGE 2: ENRAGED" | 66% | ATK +1 | DARK BOLT, CLAW |
+| 3, "STAGE 3: FINAL FORM" | 33% | ATK +2, move +1 | QUAKE, DRAIN, DARK BOLT, CLAW |
+
+Each turn it uses the first attack that reaches the player and isn't
+recharging, or walks closer (3 cells) and tries again. CLAW is a sword
+swing; DARK BOLT, QUAKE and DRAIN play the magic burst on the player. The
+boss switches between its two sets of frames faster in each stage.
+
+## Magic burst
+
+`weapons/magic_fx.c` plays `characters/Magic_1_fx.c`'s 6 frames on whoever a
+magic attack hits: the enemy the player's MAGIC targets, or the player when
+the boss uses a burst attack. The GB art is 8×8, so it's drawn in the middle
+of the target's cell, and the target is hidden while it plays (the GB would
+otherwise draw the unit over it).
+
+## Where things are in the ROM
+
+Bank 0 holds the maps and tilesets (the battle code and the tile-animation
+interrupt read them directly), bank 1 the battle code, bank 2 the title
+screen and the music, bank 3 the sprite art (`characters/sprite_art.c`), the
+story and the narration box, and the boss's rules.

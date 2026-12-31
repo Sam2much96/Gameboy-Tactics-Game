@@ -34,6 +34,8 @@ typedef struct {
     uint8_t   visible;          /* 0 once play_defeat() has hidden it     */
     uint8_t   tile_base;        /* sprite VRAM of its 4 facing frames
                                    (enemies; the player uses player_anim) */
+    uint8_t   frame_set;        /* which set of 4 facing frames it shows
+                                   (Boss_2 has 2 and switches between them) */
 } Unit;
 
 /* The player's direction × state animation machine (player_anim.c). */
@@ -64,6 +66,8 @@ void unit_refresh(Unit *u);
 void unit_hide_sprites(Unit *u);
 
 void      unit_set_facing(Unit *u, PlayerDir dir);
+/* An enemy with more than one set of 4 facing frames (Boss_2): show set s. */
+void      unit_set_frame_set(Unit *u, uint8_t s);
 void      unit_face_towards(Unit *u, uint8_t tx, uint8_t ty);
 PlayerDir unit_dir_from_step(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by);
 

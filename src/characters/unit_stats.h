@@ -17,5 +17,6 @@ typedef struct {
 
 extern const UnitStats PLAYER_STATS;
 extern const UnitStats ENEMY_STATS;
+extern const UnitStats BOSS2_STATS;
 
 #endif /* UNIT_STATS_H */

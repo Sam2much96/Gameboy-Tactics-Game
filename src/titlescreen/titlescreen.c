@@ -1,3 +1,5 @@
+#pragma bank 2   /* the title and its art, kept out of the full bank 0 */
+
 #include <gb/gb.h>
 #include "titlescreen.h"
 #include "../UI/ui_pointer.h"
@@ -80,7 +82,7 @@ static const uint8_t TITLE_MENU_Y[TITLE_MENU_COUNT]    = { 106u, 120u, 134u };
 static const uint8_t TITLE_MENU_PTR_X[TITLE_MENU_COUNT] = {  44u,  32u,  44u };
 static const uint8_t TITLE_MENU_TEXT_X[TITLE_MENU_COUNT] = {  60u,  48u,  60u };
 
-TitleResult run_titlescreen(void)
+TitleResult run_titlescreen(void) BANKED
 {
     uint8_t j;
     uint8_t menu_idx  = 0u;

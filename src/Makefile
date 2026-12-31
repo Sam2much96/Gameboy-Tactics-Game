@@ -75,8 +75,8 @@ OBJS = main.o fade.o characters/tileset.o levels/level1.o \
        Maps/maps.o Maps/tile_atlas.o $(MAP_OBJS) \
        characters/unit.o characters/unit_stats.o \
        characters/player_anim.o characters/Waterfall_Tileset.o \
-       weapons/weapon_fx.o \
-       battle/battle.o \
+       weapons/weapon_fx.o weapons/magic_fx.o characters/sprite_art.o \
+       battle/battle.o battle/boss.o \
        Art/defeated_screen.o Art/Defeated_illustration_final.o \
        titlescreen/titlescreen.o \
        gbt_player.o gbt_player_bank1.o
@@ -194,15 +194,17 @@ Maps/tile_atlas.o: Maps/tile_atlas.c Maps/tile_atlas.h Maps/maps.h sounds/sfx.h 
 characters/unit.o: characters/unit.c characters/unit.h \
                        characters/player_character.c \
                        characters/player_anim.h characters/unit_stats.h \
-                       characters/player.c characters/Enemy1.c \
-                       characters/Enemy1.h characters/boss_1.c \
-                       characters/boss_1.h grid/grid.h UI/ui_text.h \
+                       characters/sprite_art.h grid/grid.h UI/ui_text.h \
                        sounds/sfx.h
 characters/unit_stats.o: characters/unit_stats.c characters/unit_stats.h
 characters/player_anim.o: characters/player_anim.c \
                               characters/player_anim.h UI/ui_text.h
+weapons/magic_fx.o: weapons/magic_fx.c weapons/magic_fx.h UI/ui_text.h grid/grid.h
+characters/sprite_art.o: characters/sprite_art.c characters/sprite_art.h UI/ui_text.h \
+                         characters/player.c characters/Enemy1.c characters/boss_1.c \
+                         characters/Boss_2.c characters/Magic_1_fx.c weapons/weapons.c
+battle/boss.o: battle/boss.c battle/boss.h
 weapons/weapon_fx.o: weapons/weapon_fx.c weapons/weapon_fx.h \
-                         weapons/weapons.c weapons/weapons.h \
                          UI/ui_text.h characters/player_anim.h
 battle/battle.o: battle/battle.c battle/battle.h sounds/Sounds.h \
                      fade.h characters/tileset.h grid/grid.h \
@@ -211,7 +213,8 @@ battle/battle.o: battle/battle.c battle/battle.h sounds/Sounds.h \
                      characters/unit.h characters/unit_stats.h \
                      characters/player_anim.h weapons/weapon_fx.h \
                      Art/defeated_screen.h Maps/maps.h sounds/sfx.h \
-                     UI/NarrationUI/narration.h Dialogue/dialog.h Dialogue/dialog_data.h
+                     UI/NarrationUI/narration.h Dialogue/dialog.h Dialogue/dialog_data.h \
+                     weapons/magic_fx.h battle/boss.h
 Art/defeated_screen.o: Art/defeated_screen.c Art/defeated_screen.h \
                            Art/Defeated_illustration_final.h fade.h sounds/Sounds.h
 Art/Defeated_illustration_final.o: Art/Defeated_illustration_final.c \
