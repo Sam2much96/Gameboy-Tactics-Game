@@ -154,14 +154,14 @@ next map.
 
 ## Changing the tileset
 
-The tileset is `src/tileset.c`, exported from `tiles/gameboy_tiles.gbr` in
+The tileset is `src/characters/tileset.c`, exported from `tiles/gameboy_tiles.gbr` in
 GBTD as 16×16 tiles (label `Tileset`, from tile 0 to your last tile). GBTD
 stores each 16×16 tile as four 8×8 tiles in the order top-left, bottom-left,
 top-right, bottom-right, and `grid/grid.c` draws them in that order.
 
 When you add or remove tiles:
 
-1. Export `src/tileset.c` again from GBTD.
+1. Export `src/characters/tileset.c` again from GBTD.
 2. Set `TILESET_TILE_COUNT` in `tile_atlas.h` to the new number of tiles.
 3. Add or remove lines in `TILE_FLAGS[]` in `tile_atlas.c` to match.
 
@@ -179,7 +179,7 @@ A tileset holds at most 32 16×16 tiles (see "Memory limits").
 ## How it fits together
 
 ```
-tiles/gameboy_tiles.gbr ──GBTD──▶ src/tileset.c   (tile graphics)
+tiles/gameboy_tiles.gbr ──GBTD──▶ src/characters/tileset.c   (tile graphics)
                                   src/Maps/tile_atlas.c (solid / walkable per tile, edited by hand)
 GBMB map ──export──▶ src/Maps/<name>.c / .h            (shared tileset)
                      src/Maps/<dir>/<map>.c + tiles + atlas.c   (own tileset)

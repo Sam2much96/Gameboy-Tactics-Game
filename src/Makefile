@@ -63,7 +63,7 @@ SONG_SRCS := $(SONG_NAMES:%=sounds/%_gbt.c)
 SONG_OBJS := $(SONG_SRCS:.c=.o)
 SONG_BANK := 2
 
-OBJS = main.o fade.o tileset.o levels/level1.o \
+OBJS = main.o fade.o characters/tileset.o levels/level1.o \
        sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
        UI/UI.o UI/ui_text.o UI/ui_pointer.o \
        UI/battle_menu.o UI/dialogue.o \
@@ -93,7 +93,7 @@ main.o: main.c sounds/Sounds.h fade.h battle/battle.h \
 fade.o: fade.c fade.h
 sounds/Sounds.o: sounds/Sounds.c sounds/Sounds.h sounds/sfx.h gbt_player.h
 sounds/sfx.o: sounds/sfx.c sounds/sfx.h gbt_player.h
-tileset.o: tileset.c tileset.h
+characters/tileset.o: characters/tileset.c characters/tileset.h
 levels/level1.o: levels/level1.c levels/level1.h
 UI/UI.o: UI/UI.c UI/UI.h
 UI/ui_text.o: UI/ui_text.c UI/ui_text.h \
@@ -170,7 +170,8 @@ Maps/map_list.h: FORCE $(wildcard Maps/order.txt)
 	@rm -f $@.tmp
 
 FORCE:
-Maps/tile_atlas.o: Maps/tile_atlas.c Maps/tile_atlas.h Maps/maps.h sounds/sfx.h
+Maps/tile_atlas.o: Maps/tile_atlas.c Maps/tile_atlas.h Maps/maps.h sounds/sfx.h \
+                   characters/tileset.h
 characters/unit.o: characters/unit.c characters/unit.h \
                        characters/player_character.c \
                        characters/player_anim.h characters/unit_stats.h \
@@ -185,7 +186,7 @@ weapons/weapon_fx.o: weapons/weapon_fx.c weapons/weapon_fx.h \
                          weapons/weapons.c weapons/weapons.h \
                          UI/ui_text.h characters/player_anim.h
 battle/battle.o: battle/battle.c battle/battle.h sounds/Sounds.h \
-                     fade.h tileset.h grid/grid.h \
+                     fade.h characters/tileset.h grid/grid.h \
                      pathfinding/astar.h UI/ui_text.h \
                      UI/battle_menu.h UI/dialogue.h \
                      characters/unit.h characters/unit_stats.h \

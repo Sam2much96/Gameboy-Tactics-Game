@@ -5,7 +5,7 @@
 #include "maps.h"   /* TILE_SOLID, MapAtlas */
 
 /* ── Tile atlas: collision data for each 16x16 tileset tile ──────────────────
-   The battle map is drawn from Tileset[] (src/tileset.c), exported from
+   The battle map is drawn from Tileset[] (src/characters/tileset.c), exported from
    tiles/gameboy_tiles.gbr with GBTD as 16x16 tiles.  One 16x16 tile fills
    exactly one grid cell, and each has one entry in TILE_FLAGS[]
    (tile_atlas.c) that says how units treat it.  Pathfinding (grid.c's

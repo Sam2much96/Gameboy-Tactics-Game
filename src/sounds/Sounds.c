@@ -15,6 +15,7 @@
 extern const unsigned char *song_video_demo_Data[];
 extern const unsigned char *song_video_demo_2_Data[];
 extern const unsigned char *song_video_demo_mode3_Data[];
+extern const unsigned char *song_video_demo_4_Data[];
 
 typedef struct {
     const unsigned char **data;
@@ -26,6 +27,7 @@ static const Song PLAYLIST[] = {
     { song_video_demo_Data,       7u },   /* video_demo.mod       */
     { song_video_demo_2_Data,     6u },   /* video_demo_2.mod     */
     { song_video_demo_mode3_Data, 7u },   /* video_demo_mode3.mod */
+    { song_video_demo_4_Data,     8u },   /* video_demo_4.mod     */
 };
 #define PLAYLIST_LEN ((uint8_t)(sizeof(PLAYLIST) / sizeof(PLAYLIST[0])))
 

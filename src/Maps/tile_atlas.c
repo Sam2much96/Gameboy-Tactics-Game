@@ -1,7 +1,7 @@
 #pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
 
 #include "tile_atlas.h"
-#include "../tileset.h"   /* Tileset[] */
+#include "../characters/tileset.h"   /* Tileset[] */
 
 MAP_ATLAS_CHECK(default, TILE_FLAGS)
 

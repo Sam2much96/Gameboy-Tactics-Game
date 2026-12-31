@@ -13,7 +13,7 @@
    Maps register themselves, in the order Maps/order.txt gives (the order
    they're played in): the Makefile writes src/Maps/map_list.h from
      - every map .c file directly in src/Maps, drawn with the shared battle
-       tileset (src/tileset.c) and its table in tile_atlas.c;
+       tileset (src/characters/tileset.c) and its table in tile_atlas.c;
      - every folder src/Maps/<name>/ that has an atlas.c: the folder holds one
        GBMB map, its own GBTD tileset, and atlas.c, which defines
        `const MapAtlas <name>_atlas` (tileset, collision, animated tiles,
