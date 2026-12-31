@@ -20,6 +20,12 @@ void music_next(void) NONBANKED;
    this puts back the bank that was current. */
 void music_update(void) NONBANKED;
 
+/* Music on or off (the settings screen; game_settings.c).  Off, the song
+   stands still and channels 1-3 are silenced at once; scene changes still
+   move on through the playlist.  The noise channel's sound effects follow
+   their own switch (sfx_enabled). */
+void music_set_enabled(uint8_t on) NONBANKED;
+
 /* ── The narration text sound ────────────────────────────────────────────────
    A short tick on the noise channel as letters type out in the narration
    box (UI/NarrationUI/narration.c), every TEXT_SFX_EVERY letters.  The registers are

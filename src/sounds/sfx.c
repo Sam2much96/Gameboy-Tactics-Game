@@ -5,6 +5,7 @@
 #include <gb/hardware.h>
 #include "sfx.h"
 #include "../gbt_player.h"
+#include "../game_settings.h"
 
 NoiseSfx hit_sfx = {
     HIT_SFX_NR41, HIT_SFX_NR42, HIT_SFX_NR43, HIT_SFX_NR44,
@@ -46,6 +47,7 @@ static void release(void)
 
 void sfx_play_noise(const NoiseSfx *sfx)
 {
+    if (!sfx_enabled) return;
     trigger(sfx);
     oneshot     = sfx;
     one_elapsed = 0u;
@@ -67,6 +69,8 @@ void sfx_set_ambient(const AmbientSfx *a)
 static void ambient_update(void)
 {
     const NoiseSfx *s = &ambient->sound;
+
+    if (!sfx_enabled) return;
 
     if (amb_elapsed == 0u) trigger(s);
     amb_elapsed++;
@@ -90,6 +94,11 @@ void sfx_update(void)
         amb_elapsed = 0u;                 /* the ambient sound picks up */
     }
     if (ambient) ambient_update();
+}
+
+uint8_t sfx_busy(void)
+{
+    return oneshot != 0 || (ambient != 0 && sfx_enabled);
 }
 
 void sfx_reset(void)

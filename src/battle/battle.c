@@ -5,6 +5,7 @@
 #include "battle.h"
 #include "../sounds/Sounds.h"
 #include "../sounds/sfx.h"
+#include "../game_settings.h"
 #include "../fade.h"
 #include "../grid/grid.h"
 #include "../UI/ui_text.h"
@@ -150,9 +151,22 @@ static void boss_anim_tick(void)
     unit_set_frame_set(boss, boss->frame_set ^ 1u);
 }
 
+/* Game speed (settings screen, game_settings.h): each battle_frame() is one
+   tick of battle time, and waits 10 / game_speed screen frames for it, kept
+   even by an accumulator: 0.5x waits 2 frames a tick, 2.0x skips every other
+   frame's wait.  Like Godot's Engine.time_scale it speeds up or slows down
+   walking, attacks, announcements, narration and animations alike; the
+   music is updated once per real frame, so it keeps its tempo. */
+static uint8_t speed_acc;
+
 static void battle_frame(void)
 {
-    wait_vbl_done();
+    speed_acc += 10u;
+    while (speed_acc >= game_speed) {
+        speed_acc -= game_speed;
+        wait_vbl_done();
+        music_update();
+    }
     // Scroll the map; the panel hides the world, so leave it hidden then.
     if (grid_tick() && !menu_is_open()) world_refresh();
     // Restore player, enemies and cursor once the panel is gone.
@@ -163,7 +177,6 @@ static void battle_frame(void)
     boss_anim_tick();
     /* Advance multi-frame animations (walk, attack) at their defined speeds. */
     player_anim_tick(&player_anim);
-    music_update();
 }
 
 static void wait_frames(uint8_t n)

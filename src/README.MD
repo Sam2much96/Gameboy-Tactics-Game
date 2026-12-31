@@ -87,6 +87,24 @@ the boss uses a burst attack. The GB art is 8×8, so it's drawn in the middle
 of the target's cell, and the target is hidden while it plays (the GB would
 otherwise draw the unit over it).
 
+## Settings
+
+SETTINGS on the title screen opens the settings screen
+(`UI/settings_screen.c`, drawn on `UI/SettingsUI.c`), as in the Godot
+version's `settings.tscn`:
+
+| Row | Control | Does |
+|---|---|---|
+| MUSIC | A | Song on / off. Off, the song stands still and is silent. |
+| SFX | A | Sound effects on / off (the GB's own addition). |
+| GAME SPEED | LEFT / RIGHT | 0.5x to 2.0x in steps of 0.1. Speeds up or slows down the battle (walking, attacks, messages, narration), as Godot's `Engine.time_scale` does; the music keeps its tempo. |
+| BACK | A or B | Back to the title. |
+
+The values are in `game_settings.c` and are saved in the cartridge's
+battery-backed RAM whenever they change, so they survive switching off (the
+ROM is built as MBC1 + RAM + battery for this). An emulator keeps that RAM in
+a save file next to the ROM (`my_game.sav` in mGBA).
+
 ## Treasure chest
 
 Every map has one treasure chest (`weapons/chest.c`, art from
@@ -112,11 +130,12 @@ in another (a `BANKED` function switches the bank for its call). Usage
 
 | Bank | Used | Free | What's in it |
 |---|---|---|---|
-| 0 | 13,048 B (80%) | 3,336 B | Start-up, music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
-| 1 | 14,959 B (91%) | 1,425 B | The battle: `battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
-| 2 | 12,512 B (76%) | 3,872 B | The title screen and its art; the songs (`sounds/*.mod`) |
+| 0 | 13,484 B (82%) | 2,900 B | Start-up, settings (`game_settings.c`), music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 14,987 B (91%) | 1,397 B | The battle: `battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
+| 2 | 13,754 B (84%) | 2,630 B | The title screen and its art, the settings screen; the songs (`sounds/*.mod`) |
 | 3 | 11,252 B (69%) | 5,132 B | All sprite art (`characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
-| Work RAM | 3,142 of 4,096 B (77%) at 0xC000 | 954 B | Variables |
+| Work RAM | 3,146 of 4,096 B (77%) at 0xC000 | 950 B | Variables |
+| Cartridge RAM | 8 bytes of 8 KB, battery-backed | | The saved settings (`game_settings.c`) |
 
 Bank 1 is nearly full: new battle code needs something moved out first
 (data to bank 0 or 3, or rules into a bank-3 file with `BANKED` functions,

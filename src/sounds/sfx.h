@@ -9,7 +9,8 @@
    keep playing the song.
 
    The hit sound is played whenever a player or enemy takes damage
-   (characters/unit.c, unit_take_damage()).
+   (characters/unit.c, unit_take_damage()).  With sound effects switched
+   off on the settings screen (game_settings.h), none of them play.
 
    ── Changing the hit sound ──
    Edit the HIT_SFX_* values below and rebuild.  To try values while the
@@ -77,5 +78,8 @@ void sfx_hit(void);
 /* Called by music_update() every frame and by music_next() (Sounds.c). */
 void sfx_update(void);
 void sfx_reset(void);
+
+/* 1 while a sound effect has channel 4. */
+uint8_t sfx_busy(void);
 
 #endif /* SOUNDS_SFX_H */

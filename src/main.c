@@ -1,6 +1,8 @@
 #include <gb/gb.h>
 #include <gbdk/platform.h>
 #include "sounds/Sounds.h"
+#include "game_settings.h"
+#include "UI/settings_screen.h"
 #include "fade.h"
 #include "battle/battle.h"
 
@@ -45,6 +47,7 @@ void main(void)
     disable_interrupts();
     set_interrupts(VBL_IFLAG);
     enable_interrupts();
+    settings_load();   /* music / sfx / game speed, saved in cartridge RAM */
 
     while (1)
     {
@@ -53,7 +56,14 @@ void main(void)
         /* Each scene (the title, each battle round, the end screen) starts
            the next song in the playlist (sounds/Sounds.c). */
         music_next();
-        run_titlescreen();
+        if (run_titlescreen() == TITLE_SETTINGS) {
+            fadeout();
+            music_next();  /* the settings screen is a scene of its own */
+            run_settings();
+            clear_sprites();
+            BGP_REG = 0xE4;   /* undo the fade for the title */
+            continue;
+        }
         fadeout();         /* fade to white before reloading VRAM for the game */
 
         /* Plays round after round, map after map (Maps/order.txt), while the player keeps

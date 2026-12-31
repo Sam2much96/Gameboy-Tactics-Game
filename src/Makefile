@@ -17,7 +17,9 @@ endif
 
 CC = $(GBDK_HOME)/bin/lcc
 CFLAGS = -Wa-l -Wl-m -Wl-j -DUSE_SFR_FOR_REG -msm83:gb -O2
-LFLAGS = -Wl-yt1 -Wl-yo4 -Wl-ya0
+# MBC1 + RAM + battery (cartridge type 3), 4 ROM banks, 1 RAM bank: the
+# settings are saved in the battery-backed RAM (game_settings.c).
+LFLAGS = -Wl-yt3 -Wl-yo4 -Wl-ya1
 
 TARGET = my_game.gb
 
@@ -66,10 +68,10 @@ SONG_BANK := 2
 # The story: Dialogue/Dialog.ink, converted to C by Dialogue/ink2c.py.
 PYTHON ?= python3
 
-OBJS = main.o fade.o characters/tileset.o levels/level1.o \
+OBJS = main.o fade.o game_settings.o characters/tileset.o levels/level1.o \
        sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
        Dialogue/dialog.o Dialogue/dialog_data.o \
-       UI/UI.o UI/ui_art.o UI/ui_text.o UI/ui_pointer.o \
+       UI/UI.o UI/ui_art.o UI/ui_text.o UI/ui_pointer.o UI/settings_screen.o \
        UI/battle_menu.o UI/dialogue.o UI/NarrationUI/narration.o \
        pathfinding/astar.o grid/grid.o grid/anim_vbl.o \
        Maps/maps.o Maps/tile_atlas.o $(MAP_OBJS) \
@@ -92,11 +94,15 @@ $(TARGET): $(OBJS)
 %.o: %.s
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-main.o: main.c sounds/Sounds.h fade.h battle/battle.h \
+main.o: main.c sounds/Sounds.h game_settings.h UI/settings_screen.h fade.h battle/battle.h \
             titlescreen/titlescreen.h
 fade.o: fade.c fade.h
-sounds/Sounds.o: sounds/Sounds.c sounds/Sounds.h sounds/sfx.h gbt_player.h
-sounds/sfx.o: sounds/sfx.c sounds/sfx.h gbt_player.h
+game_settings.o: game_settings.c game_settings.h sounds/Sounds.h
+UI/settings_screen.o: UI/settings_screen.c UI/settings_screen.h UI/SettingsUI.c \
+                     UI/SettingsUI.h UI/ui_text.h UI/ui_pointer.h fade.h \
+                     game_settings.h sounds/Sounds.h
+sounds/Sounds.o: sounds/Sounds.c sounds/Sounds.h sounds/sfx.h gbt_player.h game_settings.h
+sounds/sfx.o: sounds/sfx.c sounds/sfx.h gbt_player.h game_settings.h
 Dialogue/dialog.o: Dialogue/dialog.c Dialogue/dialog.h Dialogue/dialog_data.h
 UI/NarrationUI/narration.o: UI/NarrationUI/narration.c UI/NarrationUI/narration.h \
                 UI/ui_text.h Dialogue/dialog.h \

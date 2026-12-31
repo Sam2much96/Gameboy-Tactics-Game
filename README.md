@@ -34,7 +34,11 @@ follows it: the story, the boss and the narration box work the same way.
 | B | Show or hide the status message | — | — |
 | SELECT | Open the battle menu | Close the battle menu | — |
 
-On the title screen, use the D-pad and A to pick **START**.
+On the title screen, use the D-pad and A to pick **START**, or **SETTINGS**
+to switch the music and sound effects on or off and set the game speed
+(LEFT / RIGHT on its slider, 0.5x to 2.0x; B or BACK to return). The
+settings are saved on the cartridge's battery-backed RAM, which an emulator
+keeps in a save file next to the ROM.
 
 ## Requirements
 
@@ -216,11 +220,12 @@ in another. Usage (`romusage src/my_game.map -g`, from GBDK's `bin/`):
 
 | Bank | Used | Free | What's in it |
 |---|---|---|---|
-| 0 | 13,048 B (80%) | 3,336 B | Start-up, music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
-| 1 | 14,959 B (91%) | 1,425 B | The battle: `battle/battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
-| 2 | 12,512 B (76%) | 3,872 B | The title screen and its art; the songs (`sounds/*.mod`) |
+| 0 | 13,484 B (82%) | 2,900 B | Start-up, settings (`game_settings.c`), music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 14,987 B (91%) | 1,397 B | The battle: `battle/battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
+| 2 | 13,754 B (84%) | 2,630 B | The title screen and its art, the settings screen; the songs (`sounds/*.mod`) |
 | 3 | 11,252 B (69%) | 5,132 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
-| Work RAM | 3,142 of 4,096 B (77%) at 0xC000 | 954 B | Variables |
+| Work RAM | 3,146 of 4,096 B (77%) at 0xC000 | 950 B | Variables |
+| Cartridge RAM | 8 bytes of 8 KB, battery-backed | | The saved settings (`game_settings.c`) |
 
 Where each GBTD / GBMB export ends up (paths under `src/`; more in
 [src/README.MD](src/README.MD)):
@@ -272,13 +277,14 @@ src/
   pathfinding/      A* search
   characters/       units, stats, animation, sprite art, the shared battle tileset
   weapons/          sword swing, magic burst, treasure chest
-  UI/               battle menu, status messages, text, pointer, the narration box
+  UI/               battle menu, status messages, text, pointer, narration box, settings screen
   Dialogue/         the story (Dialog.ink) and the ink-to-C converter
   sounds/           songs (.mod), the playlist and sound effects
   titlescreen/      title screen
   Art/              end-of-battle illustration and the code that shows it
   levels/           older map data (not used by the battle)
   fade.c            screen fades
+  game_settings.c   music / sfx / game speed settings, saved in cartridge RAM
   gbt_player*       music playback (GBT Player)
 aseprite/, art/, krita/   source artwork
 tiles/, maps/, UI/        tile and map files for GBTD / GBMB

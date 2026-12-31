@@ -9,6 +9,7 @@
 #include "Sounds.h"
 #include "sfx.h"
 #include "../gbt_player.h"
+#include "../game_settings.h"
 
 #define SONG_BANK 2u   /* the bank the Makefile tells mod2gbt to use */
 
@@ -55,9 +56,27 @@ void music_update(void) NONBANKED
     uint8_t bank = CURRENT_BANK;
 
     sfx_update();
+    if (!music_enabled) return;       /* the song stands still */
     gbt_update();
     SWITCH_ROM(bank);
     if (!gbt_playing) music_next();
+}
+
+void music_set_enabled(uint8_t on) NONBANKED
+{
+    if (on) {
+        /* The song's channels play again from their next note (each note
+           sets its own volume); channel 4 waits if an effect has it. */
+        gbt_enable_channels(sfx_busy() ? (GBT_CHAN_1 | GBT_CHAN_2 | GBT_CHAN_3)
+                                       : (GBT_CHAN_1 | GBT_CHAN_2 | GBT_CHAN_3 |
+                                          GBT_CHAN_4));
+        return;
+    }
+    gbt_enable_channels(0u);
+    NR12_REG = 0x00u; NR14_REG = 0x80u;   /* pulse 1: volume 0 */
+    NR22_REG = 0x00u; NR24_REG = 0x80u;   /* pulse 2: volume 0 */
+    NR32_REG = 0x00u;                     /* wave: muted       */
+    if (!sfx_busy()) { NR42_REG = 0x00u; NR44_REG = 0x80u; }
 }
 
 /* ── The narration text sound (see Sounds.h) ── */
@@ -71,6 +90,7 @@ static uint8_t text_letters;   /* calls since the last tick */
 
 void sound_text_blip(void)
 {
+    if (!sfx_enabled) return;
     if (text_letters == 0u) sfx_play_noise(&text_sfx);
     if (++text_letters >= TEXT_SFX_EVERY) text_letters = 0u;
 }
