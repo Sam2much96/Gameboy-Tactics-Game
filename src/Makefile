@@ -17,9 +17,9 @@ endif
 
 CC = $(GBDK_HOME)/bin/lcc
 CFLAGS = -Wa-l -Wl-m -Wl-j -DUSE_SFR_FOR_REG -msm83:gb -O2
-# MBC1 + RAM + battery (cartridge type 3), 4 ROM banks, 1 RAM bank: the
+# MBC1 + RAM + battery (cartridge type 3), 8 ROM banks (128 KB), 1 RAM bank: the
 # settings are saved in the battery-backed RAM (game_settings.c).
-LFLAGS = -Wl-yt3 -Wl-yo4 -Wl-ya1
+LFLAGS = -Wl-yt3 -Wl-yo8 -Wl-ya1
 
 TARGET = my_game.gb
 

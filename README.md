@@ -227,12 +227,12 @@ header GBDK writes into the ROM:
 | Flag | Header byte | Value | Meaning |
 |---|---|---|---|
 | `-Wl-yt3` | 0x147 cartridge type | `0x03` | MBC1 + RAM + battery |
-| `-Wl-yo4` | 0x148 ROM size | `0x01` | 64 KB: 4 banks of 16 KB |
+| `-Wl-yo8` | 0x148 ROM size | `0x02` | 128 KB: 8 banks of 16 KB |
 | `-Wl-ya1` | 0x149 RAM size | `0x02` | 8 KB of cartridge RAM (1 bank), at 0xA000-0xBFFF |
 
 The battery is what tells an emulator (or a flash cartridge) to keep the RAM
-when the game is switched off. To grow the ROM to 8 banks (128 KB), change
-`-Wl-yo4` to `-Wl-yo8`; MBC1 allows up to 2 MB.
+when the game is switched off. To grow the ROM further, raise `-Wl-yo8` to
+`-Wl-yo16` (256 KB) or more; MBC1 allows up to 2 MB (`-Wl-yo128`).
 
 ### What is saved, and where
 
@@ -270,8 +270,8 @@ cartridge, check it has a battery for its save RAM).
 
 ## ROM banks and art files
 
-The ROM (`src/my_game.gb`) is 64 KB: four 16 KB banks. Bank 0 is always
-readable; banks 1-3 share one window, so code in one of them can't read data
+The ROM (`src/my_game.gb`) is 128 KB: eight 16 KB banks. Bank 0 is always
+readable; banks 1-7 share one window, so code in one of them can't read data
 in another. Usage (`romusage src/my_game.map -g`, from GBDK's `bin/`):
 
 | Bank | Used | Free | What's in it |
@@ -280,6 +280,7 @@ in another. Usage (`romusage src/my_game.map -g`, from GBDK's `bin/`):
 | 1 | 14,987 B (91%) | 1,397 B | The battle: `battle/battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
 | 2 | 13,754 B (84%) | 2,630 B | The title screen and its art, the settings screen; the songs (`sounds/*.mod`) |
 | 3 | 11,252 B (69%) | 5,132 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| 4-7 | 0 B | 16,384 B each (64 KB) | Free: room for the map generator, multiplayer and more |
 | Work RAM | 3,146 of 4,096 B (77%) at 0xC000 | 950 B | Variables |
 | Cartridge RAM | 8 bytes of 8 KB, battery-backed | | The saved settings (`game_settings.c`) |
 

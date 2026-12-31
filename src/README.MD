@@ -105,7 +105,7 @@ battery-backed RAM whenever they change, so they survive switching off: 8
 bytes at 0xA000 (a `GBTS` signature, music, sound effects, game speed and a
 checksum), read back at start-up; a save that doesn't check out is ignored
 and the defaults are used. For this the ROM is built as an MBC1 + RAM +
-battery cartridge with 8 KB of RAM (`-Wl-yt3 -Wl-yo4 -Wl-ya1` in the
+battery cartridge with 8 KB of RAM (`-Wl-yt3 -Wl-yo8 -Wl-ya1` in the
 Makefile). An emulator keeps that RAM in a save file next to the ROM
 (`my_game.sav` in mGBA); delete it to get the defaults back. More in the
 project README, "Saving and the cartridge type".
@@ -128,7 +128,7 @@ the tree on the GB maps, so those two are new.
 
 ## ROM banks
 
-The ROM is 64 KB: four 16 KB banks. Bank 0 is always readable; banks 1-3
+The ROM is 128 KB: eight 16 KB banks. Bank 0 is always readable; banks 1-7
 share one window at 0x4000-0x7FFF, so code in one of them can't read data
 in another (a `BANKED` function switches the bank for its call). Usage
 (`romusage my_game.map -g`, from GBDK's `bin/`):
@@ -139,6 +139,7 @@ in another (a `BANKED` function switches the bank for its call). Usage
 | 1 | 14,987 B (91%) | 1,397 B | The battle: `battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
 | 2 | 13,754 B (84%) | 2,630 B | The title screen and its art, the settings screen; the songs (`sounds/*.mod`) |
 | 3 | 11,252 B (69%) | 5,132 B | All sprite art (`characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| 4-7 | 0 B | 16,384 B each (64 KB) | Free: room for the map generator, multiplayer and more |
 | Work RAM | 3,146 of 4,096 B (77%) at 0xC000 | 950 B | Variables |
 | Cartridge RAM | 8 bytes of 8 KB, battery-backed | | The saved settings (`game_settings.c`) |
 
