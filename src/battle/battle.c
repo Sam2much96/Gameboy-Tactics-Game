@@ -658,7 +658,7 @@ static void start_enemy_turn(void)
    the box is up, as Godot's box covers them. */
 static void narrate(uint8_t knot)
 {
-    uint8_t keys, pressed, prev_keys;
+    uint8_t keys, pressed, prev_keys, r;
     if (knot == DIALOG_NO_KNOT) return;
     while (dialogue_busy()) battle_frame();   // let an announcement finish
     dialogue_init();                          // the narration takes the Window
@@ -670,7 +670,9 @@ static void narrate(uint8_t knot)
         keys      = joypad();
         pressed   = keys & ~prev_keys;
         prev_keys = keys;
-    } while (narration_tick(pressed));
+        r = narration_tick(pressed);
+        if (r == NARRATION_TAG) narration_resume();   // no tags in battle knots
+    } while (r != NARRATION_DONE);
     menu_init();                              // the Window back, hidden and blank
     dialogue_init();
     SHOW_SPRITES;

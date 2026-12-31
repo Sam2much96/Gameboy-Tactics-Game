@@ -3,6 +3,7 @@
 #include "sounds/Sounds.h"
 #include "game_settings.h"
 #include "UI/settings_screen.h"
+#include "UI/writerUI/name_entry.h"
 #include "fade.h"
 #include "battle/battle.h"
 
@@ -65,6 +66,11 @@ void main(void)
             continue;
         }
         fadeout();         /* fade to white before reloading VRAM for the game */
+
+        /* START / CONTINUE: the story's intro, which asks the player's name
+           (UI/writerUI/name_entry.c), then the battles, as in Godot. */
+        music_next();
+        run_intro();
 
         /* Plays round after round, map after map (Maps/order.txt), while the player keeps
            winning; returns after GAME OVER or after winning the last map,

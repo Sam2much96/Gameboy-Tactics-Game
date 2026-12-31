@@ -9,7 +9,9 @@ MAGIC / ATTACK / END battle menu. The game has HP, ATK, DEF and MP stats, a
 turn loop with enemy AI, a boss fight, a told story, win/lose screens, fade
 transitions, chiptune music and sound effects.
 
-A game is four battles, one per map, in order: the desert, the grass plains,
+A new game starts with the story's intro, where the player types in their
+name, which the story then uses. Then come four battles, one per map, in
+order: the desert, the grass plains,
 the waterfall and the dungeon. Each map's part of the story is told in a
 narration box as its battle begins. Walls, rocks, trees and water block
 movement, and both the player's pathfinding and the enemy AI route around
@@ -33,6 +35,10 @@ follows it: the story, the boss and the narration box work the same way.
 | A | Walk to the cursor (up to 4 cells) | Confirm | Show the whole line, then the next line |
 | B | Show or hide the status message | — | — |
 | SELECT | Open the battle menu | Close the battle menu | — |
+
+On the name entry screen, the D-pad moves the hand over the letters, A types
+one (or finishes on END), B deletes the last one and START finishes; up to 8
+letters.
 
 On the title screen, use the D-pad and A to pick **START**, or **SETTINGS**
 to switch the music and sound effects on or off and set the game speed
@@ -276,12 +282,13 @@ in another. Usage (`romusage src/my_game.map -g`, from GBDK's `bin/`):
 
 | Bank | Used | Free | What's in it |
 |---|---|---|---|
-| 0 | 13,484 B (82%) | 2,900 B | Start-up, settings (`game_settings.c`), music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
-| 1 | 14,987 B (91%) | 1,397 B | The battle: `battle/battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
+| 0 | 13,599 B (83%) | 2,785 B | Start-up, settings (`game_settings.c`), music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 15,003 B (92%) | 1,381 B | The battle: `battle/battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
 | 2 | 13,754 B (84%) | 2,630 B | The title screen and its art, the settings screen; the songs (`sounds/*.mod`) |
-| 3 | 11,252 B (69%) | 5,132 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
-| 4-7 | 0 B | 16,384 B each (64 KB) | Free: room for the map generator, multiplayer and more |
-| Work RAM | 3,146 of 4,096 B (77%) at 0xC000 | 950 B | Variables |
+| 3 | 11,312 B (69%) | 5,072 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| 4 | 1,708 B (10%) | 14,676 B | The story's intro and the name entry (`UI/writerUI/name_entry.c`, with the `WriterUI` map) |
+| 5-7 | 0 B | 16,384 B each (48 KB) | Free: room for the map generator, multiplayer and more |
+| Work RAM | 3,157 of 4,096 B (77%) at 0xC000 | 939 B | Variables |
 | Cartridge RAM | 8 bytes of 8 KB, battery-backed | | The saved settings (`game_settings.c`) |
 
 Where each GBTD / GBMB export ends up (paths under `src/`; more in
@@ -321,7 +328,8 @@ it ends up is set by the code, not the export.
 | `weapons/weapons.c` | `tiles/weapons.gbr` | `characters/sprite_art.c` | bank 3 |
 | `weapons/treasure_chest.c` | `tiles/treasure_chest.gbr` | `characters/sprite_art.c` | bank 3 |
 | `UI/NarrationUI/NarrationUI.c` | `UI/NarrationUI.gbm` | `UI/NarrationUI/narration.c` | bank 3 |
-| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm` | not used yet | not in the ROM |
+| `UI/SettingsUI.c` | `UI/SettingsUI.gbm` | `UI/settings_screen.c` | bank 2 |
+| `UI/writerUI/WriterUI.c` | `UI/WriterUI.gbm` | `UI/writerUI/name_entry.c` | bank 4 |
 
 ## Project layout
 
@@ -334,7 +342,8 @@ src/
   pathfinding/      A* search
   characters/       units, stats, animation, sprite art, the shared battle tileset
   weapons/          sword swing, magic burst, treasure chest
-  UI/               battle menu, status messages, text, pointer, narration box, settings screen
+  UI/               battle menu, status messages, text, pointer, narration box, settings
+                    screen, the intro and name entry (writerUI/)
   Dialogue/         the story (Dialog.ink) and the ink-to-C converter
   sounds/           songs (.mod), the playlist and sound effects
   titlescreen/      title screen

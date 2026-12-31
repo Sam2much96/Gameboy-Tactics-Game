@@ -37,6 +37,8 @@ static uint8_t shown;                    /* letters typed so far */
 static uint8_t typing;                   /* 1 while letters are still typing */
 static uint8_t type_acc;
 static uint8_t playing;
+static uint8_t at_tag;                   /* stopped on a tag line */
+static uint8_t last_tag;
 
 /* The same font mapping as UI/ui_text.c (font_min, plus '/' and ','). */
 static uint8_t char_tile(char ch)
@@ -110,13 +112,17 @@ static void draw_letters(uint8_t from, uint8_t to)
         }
 }
 
-/* Start the next line of the knot; 0 when the knot has ended. */
+/* Start the next line of the knot; 0 when the knot has ended.  A tag line
+   stops it (at_tag) until the caller has dealt with it (narration_resume). */
 static uint8_t next_line(void)
 {
     uint8_t kind, tag;
-    do {
-        kind = dialog_next(line, sizeof line, &tag);
-    } while (kind == DIALOG_TAG);   /* no tag handlers yet: skip them */
+    kind = dialog_next(line, sizeof line, &tag);
+    if (kind == DIALOG_TAG) {
+        at_tag   = 1u;
+        last_tag = tag;
+        return 1u;
+    }
     if (kind == DIALOG_END) return 0u;
     text_clear();
     layout();
@@ -143,13 +149,26 @@ void narration_start(uint8_t knot) BANKED
     move_win(BOX_WX, BOX_WY);
     SHOW_WIN;
     playing = 1u;
+    at_tag  = 0u;
     if (!next_line()) finish();
+}
+
+uint8_t narration_tag(void) BANKED
+{
+    return last_tag;
+}
+
+void narration_resume(void) BANKED
+{
+    at_tag = 0u;
+    if (playing && !next_line()) finish();
 }
 
 uint8_t narration_tick(uint8_t pressed) BANKED
 {
     uint8_t before;
-    if (!playing) return 0u;
+    if (!playing) return NARRATION_DONE;
+    if (at_tag) return NARRATION_TAG;
 
     if (typing) {
         before = shown;
@@ -170,5 +189,6 @@ uint8_t narration_tick(uint8_t pressed) BANKED
     } else if (pressed & J_A) {
         if (!next_line()) finish();        /* A: the next line */
     }
-    return playing;
+    if (!playing) return NARRATION_DONE;
+    return at_tag ? NARRATION_TAG : NARRATION_PLAYING;
 }

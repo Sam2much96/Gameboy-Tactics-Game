@@ -72,6 +72,7 @@ OBJS = main.o fade.o game_settings.o characters/tileset.o levels/level1.o \
        sounds/Sounds.o sounds/sfx.o $(SONG_OBJS) \
        Dialogue/dialog.o Dialogue/dialog_data.o \
        UI/UI.o UI/ui_art.o UI/ui_text.o UI/ui_pointer.o UI/settings_screen.o \
+       UI/writerUI/name_entry.o \
        UI/battle_menu.o UI/dialogue.o UI/NarrationUI/narration.o \
        pathfinding/astar.o grid/grid.o grid/anim_vbl.o \
        Maps/maps.o Maps/tile_atlas.o $(MAP_OBJS) \
@@ -94,10 +95,15 @@ $(TARGET): $(OBJS)
 %.o: %.s
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-main.o: main.c sounds/Sounds.h game_settings.h UI/settings_screen.h fade.h battle/battle.h \
+main.o: main.c sounds/Sounds.h game_settings.h UI/settings_screen.h UI/writerUI/name_entry.h \
+            fade.h battle/battle.h \
             titlescreen/titlescreen.h
 fade.o: fade.c fade.h
 game_settings.o: game_settings.c game_settings.h sounds/Sounds.h
+UI/writerUI/name_entry.o: UI/writerUI/name_entry.c UI/writerUI/name_entry.h \
+                          UI/writerUI/WriterUI.c UI/writerUI/WriterUI.h UI/ui_text.h \
+                          UI/ui_pointer.h UI/NarrationUI/narration.h Dialogue/dialog.h \
+                          Dialogue/dialog_data.h fade.h sounds/Sounds.h
 UI/settings_screen.o: UI/settings_screen.c UI/settings_screen.h UI/SettingsUI.c \
                      UI/SettingsUI.h UI/ui_text.h UI/ui_pointer.h fade.h \
                      game_settings.h sounds/Sounds.h

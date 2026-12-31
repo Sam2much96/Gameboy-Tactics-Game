@@ -11,12 +11,18 @@
        sound from sounds/Sounds.c;
      - A shows the whole line if it is still typing, and otherwise goes on
        to the next line;
-     - tag lines (# ask_name) are skipped: nothing here asks for a name yet.
+     - a tag line (# ask_name) stops it: narration_tick() returns
+       NARRATION_TAG until the caller has done what the tag asks (the intro
+       asks for the player's name, UI/writerUI/name_entry.c) and calls
+       narration_resume().  A caller with nothing to do just resumes.
 
    It owns the Window while it plays.  Use (battle/battle.c, narrate()):
 
        narration_start(DIALOG_KNOT_WATER_MAP);
-       while (narration_tick(pressed_buttons)) { ...one frame... }
+       while ((r = narration_tick(pressed_buttons)) != NARRATION_DONE) {
+           if (r == NARRATION_TAG) narration_resume();
+           ...one frame...
+       }
 
    The code and the box are in ROM bank 3, with the story; the functions are
    BANKED. */
@@ -26,8 +32,15 @@
 /* Draw the box, show the Window and start typing the knot's first line. */
 void narration_start(uint8_t knot) BANKED;
 
-/* Once a frame, with the buttons pressed this frame.  Returns 1 while the
-   knot plays, 0 once it has ended (the Window is then hidden and blank). */
+#define NARRATION_DONE    0u   /* the knot has ended: Window hidden, blank */
+#define NARRATION_PLAYING 1u
+#define NARRATION_TAG     2u   /* stopped on a tag: see narration_tag() */
+
+/* Once a frame, with the buttons pressed this frame. */
 uint8_t narration_tick(uint8_t pressed) BANKED;
+
+/* The tag (DIALOG_TAG_*) it stopped on, and carry on past it. */
+uint8_t narration_tag(void) BANKED;
+void    narration_resume(void) BANKED;
 
 #endif /* UI_NARRATION_H */

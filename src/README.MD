@@ -57,7 +57,9 @@ drawn by `UI/NarrationUI/narration.c`), as in the Godot version:
 
 Each line types out with a tick sound (`TEXT_SFX_*` in `sounds/Sounds.h`); A
 shows the whole line, then A goes on to the next. The units are hidden while
-the box is up. Tags such as `# ask_name` are skipped for now.
+the box is up. A tag line stops the box until whoever is playing the knot
+has dealt with it: the intro opens the name entry on `# ask_name` (see "The
+intro and the name entry"); battles have no tags and carry on.
 
 ## The dungeon boss
 
@@ -86,6 +88,27 @@ magic attack hits: the enemy the player's MAGIC targets, or the player when
 the boss uses a burst attack. The GB art is 8×8, so it's drawn in the middle
 of the target's cell, and the target is hidden while it plays (the GB would
 otherwise draw the unit over it).
+
+## The intro and the name entry
+
+START (or CONTINUE) on the title plays the story's `intro` knot in the
+narration box, as the Godot version's `name_entry.tscn` does. When it reaches
+`# ask_name`, the box steps aside and the writer keyboard
+(`UI/writerUI/name_entry.c`, drawn on `UI/writerUI/WriterUI.c`) asks for the
+player's name:
+
+| Button | Does |
+|---|---|
+| D-pad | Move the hand (left / right wrap round a row, up / down between the top and bottom rows) |
+| A | Type the letter, or finish on END |
+| B | Delete the last letter |
+| START | Finish |
+
+The name is at most 8 letters and becomes the story's `{player_name}`, so
+every narration after it uses it ("ARIA WIPES THE SWEAT AWAY"); finishing
+with nothing typed keeps "Hero". Then the intro goes on and the first battle
+starts. The keys are capitals only: the Game Boy font has no lowercase, so
+Godot's lowercase rows are left out.
 
 ## Settings
 
@@ -135,12 +158,13 @@ in another (a `BANKED` function switches the bank for its call). Usage
 
 | Bank | Used | Free | What's in it |
 |---|---|---|---|
-| 0 | 13,484 B (82%) | 2,900 B | Start-up, settings (`game_settings.c`), music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
-| 1 | 14,987 B (91%) | 1,397 B | The battle: `battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
+| 0 | 13,599 B (83%) | 2,785 B | Start-up, settings (`game_settings.c`), music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 15,003 B (92%) | 1,381 B | The battle: `battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
 | 2 | 13,754 B (84%) | 2,630 B | The title screen and its art, the settings screen; the songs (`sounds/*.mod`) |
-| 3 | 11,252 B (69%) | 5,132 B | All sprite art (`characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
-| 4-7 | 0 B | 16,384 B each (64 KB) | Free: room for the map generator, multiplayer and more |
-| Work RAM | 3,146 of 4,096 B (77%) at 0xC000 | 950 B | Variables |
+| 3 | 11,312 B (69%) | 5,072 B | All sprite art (`characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| 4 | 1,708 B (10%) | 14,676 B | The story's intro and the name entry (`UI/writerUI/name_entry.c`, with the `WriterUI` map) |
+| 5-7 | 0 B | 16,384 B each (48 KB) | Free: room for the map generator, multiplayer and more |
+| Work RAM | 3,157 of 4,096 B (77%) at 0xC000 | 939 B | Variables |
 | Cartridge RAM | 8 bytes of 8 KB, battery-backed | | The saved settings (`game_settings.c`) |
 
 Bank 1 is nearly full: new battle code needs something moved out first
@@ -183,4 +207,5 @@ it ends up is set by the code, not the export.
 | `weapons/weapons.c` | `tiles/weapons.gbr` | `characters/sprite_art.c` | bank 3 |
 | `weapons/treasure_chest.c` | `tiles/treasure_chest.gbr` | `characters/sprite_art.c` | bank 3 |
 | `UI/NarrationUI/NarrationUI.c` | `UI/NarrationUI.gbm` | `UI/NarrationUI/narration.c` | bank 3 |
-| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm` | not used yet | not in the ROM |
+| `UI/SettingsUI.c` | `UI/SettingsUI.gbm` | `UI/settings_screen.c` | bank 2 |
+| `UI/writerUI/WriterUI.c` | `UI/WriterUI.gbm` | `UI/writerUI/name_entry.c` | bank 4 |
