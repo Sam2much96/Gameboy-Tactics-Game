@@ -47,3 +47,7 @@
 
 # Krita autosaves
 *-autosave.kra
+
+# Emulator save files and macOS screenshots: local only
+/sound.sav
+/Screenshot *.png
