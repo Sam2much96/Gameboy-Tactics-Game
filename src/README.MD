@@ -81,6 +81,18 @@ recharging, or walks closer (3 cells) and tries again. CLAW is a sword
 swing; DARK BOLT, QUAKE and DRAIN play the magic burst on the player. The
 boss switches between its two sets of frames faster in each stage.
 
+## Camera shake
+
+Every weapon or magic hit on the player or an enemy shakes the view, as the
+Godot version's `CameraShake` (`scripts/Camera/camera_shake.gd`) does for its
+spell bursts: up to 3 pixels, easing to nothing over 0.35 s, a new jump
+every 0.03 s (`grid_shake()` in `grid/grid.c`, started from
+`unit_take_damage()` with the hit sound). Only an offset moves, added to the
+background scroll and to every sprite's position, so the camera settles back
+exactly where it was; the battle menu and narration box (the Window layer)
+stay still. The numbers are `SHAKE_STRENGTH`, `SHAKE_FRAMES` and
+`SHAKE_INTERVAL` in `grid/grid.c`.
+
 ## Magic burst
 
 `weapons/magic_fx.c` plays `characters/Magic_1_fx.c`'s 6 frames on whoever a

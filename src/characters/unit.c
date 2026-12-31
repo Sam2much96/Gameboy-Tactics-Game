@@ -161,6 +161,7 @@ uint8_t unit_is_alive(const Unit *u)
 
 void unit_take_damage(Unit *u, uint8_t amount)
 {
-    sfx_hit();   /* every hit on a player or an enemy (sounds/sfx.h) */
+    sfx_hit();     /* every hit on a player or an enemy (sounds/sfx.h) */
+    grid_shake();  /* and the view shakes (grid/grid.c) */
     u->hp = (amount >= u->hp) ? 0u : (uint8_t)(u->hp - amount);
 }

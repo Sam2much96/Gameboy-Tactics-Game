@@ -31,6 +31,11 @@ typedef char astar_must_hold_the_largest_map
 
 static uint8_t cell_flags[MAP_MAX_CELLS];   /* TILE_SOLID etc., y*map_w+x */
 
+/* The camera shake's state (see grid_shake() below). */
+static uint8_t shake_left, shake_wait;
+static int8_t  shake_dx, shake_dy;
+static uint16_t shake_seed = 0xACE1u;
+
 uint8_t  map_w, map_h;
 uint16_t cam_x, cam_y;
 static uint16_t cam_tx, cam_ty;             /* where the camera is heading */
@@ -110,6 +115,8 @@ void grid_init(const MapDef *map)
 
     for (i = 0u; i < MAX_ANIMS; i++) { anim_timer[i] = 0u; anim_frame[i] = 0u; }
     anim_vbl_install();
+    shake_left = 0u;
+    shake_dx = shake_dy = 0;
     anim_vbl_dst = 0;
     /* A tile animated from a separate tileset starts on that tileset's
        first frame, not on the map tileset's art. */
@@ -268,13 +275,54 @@ static uint16_t step_toward(uint16_t v, uint16_t target)
     return (v < target) ? v + sp : v - sp;
 }
 
+/* ── Camera shake ──
+   Godot's CameraShake (scripts/Camera/camera_shake.gd): the view jumps by up
+   to SHAKE_STRENGTH pixels, easing down to 0 over SHAKE_FRAMES, a new jump
+   every SHAKE_INTERVAL frames.  Like Godot, only an offset moves (shake_dx/dy,
+   added to the scroll and to every sprite's camera position), never cam_x/y,
+   so the camera's follow is untouched and it settles back exactly. */
+#define SHAKE_STRENGTH 3u      /* px: Godot's strength 3.0          */
+#define SHAKE_FRAMES   21u     /* 0.35 s: Godot's duration          */
+#define SHAKE_INTERVAL 2u      /* 0.03 s: Godot's interval          */
+
+void grid_shake(void)
+{
+    shake_left = SHAKE_FRAMES;   /* restarts at full strength if running */
+    shake_wait = 0u;
+}
+
+/* A whole number of pixels in -amount..amount. */
+static int8_t shake_step(uint8_t amount)
+{
+    shake_seed = shake_seed * 25173u + 13849u;
+    return (int8_t)((uint8_t)(shake_seed >> 8) % (uint8_t)(amount * 2u + 1u)) -
+           (int8_t)amount;
+}
+
+/* Once a frame; 1 when the offset changed (sprites need re-placing). */
+static uint8_t shake_tick(void)
+{
+    uint8_t amount;
+    if (!shake_left) return 0u;
+    if (--shake_left == 0u) {
+        shake_dx = shake_dy = 0;
+        return 1u;
+    }
+    if (shake_wait) { shake_wait--; return 0u; }
+    shake_wait = SHAKE_INTERVAL - 1u;
+    amount = (uint8_t)((SHAKE_STRENGTH * shake_left + SHAKE_FRAMES / 2u) / SHAKE_FRAMES);
+    shake_dx = shake_step(amount);
+    shake_dy = shake_step(amount);
+    return 1u;
+}
+
 uint8_t grid_oam_pos(uint16_t wx, uint16_t wy, uint8_t *ox, uint8_t *oy)
 {
     /* On screen if any of the 16x16 box is: wx in (cam_x-16, cam_x+160). */
     if (wx + CELL_PX <= cam_x || wx >= cam_x + SCREEN_PX_W ||
         wy + CELL_PX <= cam_y || wy >= cam_y + SCREEN_PX_H) return 0u;
-    *ox = (uint8_t)(wx - cam_x + 8u);
-    *oy = (uint8_t)(wy - cam_y + 16u);
+    *ox = (uint8_t)(wx - cam_x + 8u - shake_dx);
+    *oy = (uint8_t)(wy - cam_y + 16u - shake_dy);
     return 1u;
 }
 
@@ -317,9 +365,9 @@ static void tick_anims(void)
 
 uint8_t grid_tick(void)
 {
-    uint8_t moved = 0u;
+    uint8_t moved = shake_tick();
     /* Scroll registers and animated tiles first, while still in VBlank. */
-    move_bkg((uint8_t)cam_x, (uint8_t)cam_y);
+    move_bkg((uint8_t)(cam_x + shake_dx), (uint8_t)(cam_y + shake_dy));
     tick_anims();
     if (!camera_settled()) {
         cam_x = step_toward(cam_x, cam_tx);

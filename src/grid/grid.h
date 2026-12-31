@@ -67,6 +67,10 @@ uint8_t camera_settled(void);
    edge still draws its visible half. */
 uint8_t grid_oam_pos(uint16_t wx, uint16_t wy, uint8_t *ox, uint8_t *oy);
 
+/* Shake the view for a moment (Godot's CameraShake.shake()): every weapon or
+   magic hit on a unit (characters/unit.c, unit_take_damage()). */
+void grid_shake(void);
+
 /* 1 if no solid terrain is in the cell (units aren't checked here). */
 uint8_t grid_cell_walkable(uint8_t gx, uint8_t gy);
 

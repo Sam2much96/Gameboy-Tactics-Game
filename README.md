@@ -16,7 +16,8 @@ the waterfall and the dungeon. Each map's part of the story is told in a
 narration box as its battle begins. Walls, rocks, trees and water block
 movement, and both the player's pathfinding and the enemy AI route around
 them; maps bigger than the screen scroll. Each map has a treasure chest
-that refills the player's MP (it won't open while MP is full). The dungeon
+that refills the player's MP (it won't open while MP is full), and every
+hit shakes the view. The dungeon
 holds the boss, whose
 fight changes as its HP drops. Win a battle and the next map starts; win the
 dungeon and the story ends with `game_won`; lose and it ends with
