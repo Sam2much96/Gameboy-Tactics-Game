@@ -45,4 +45,6 @@ const MapAtlas Dungeon_atlas = {
     0,                         /* no background sound */
     Dungeon_enemies,
     (uint8_t)(sizeof(Dungeon_enemies) / sizeof(Dungeon_enemies[0])),
+    { 8u, 1u },                /* treasure chest: the room's top-right corner
+                                  (Godot's spot is a wall on this map) */
 };

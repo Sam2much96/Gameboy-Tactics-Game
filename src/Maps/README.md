@@ -82,7 +82,11 @@ A map that has its own tileset lives in a folder, `src/Maps/<dir>/`, with:
 - optionally, **its own enemies**: a list of `{ kind, { x, y } }`
   (`MAP_UNIT_ENEMY`, `MAP_UNIT_BOSS_1`, `MAP_UNIT_BOSS_2`; at most 2). Without
   one, the map gets the usual enemy and boss_1 on its enemy start cell. The
-  dungeon lists only `MAP_UNIT_BOSS_2`, at (7,7).
+  dungeon lists only `MAP_UNIT_BOSS_2`, at (7,7). Boss_2's art takes the
+  place of Enemy and Boss_1's in sprite VRAM, so a map with it can't also
+  have those two.
+- **the treasure chest's cell** (`chest`), a walkable one, or
+  `MAP_NO_CHEST`. The shared-tileset maps get (2,1) from `tile_atlas.c`.
 - optionally, **a per-cell collision grid**, one `TILE_SOLID` / `TILE_WALKABLE`
   per map cell, row by row, used instead of the tile table when the same tile
   should block in one place and not in another. The waterfall has one

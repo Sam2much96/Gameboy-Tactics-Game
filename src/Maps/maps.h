@@ -84,7 +84,11 @@ typedef struct {
                                      where; 0 = the usual enemy and boss_1,
                                      both from enemy_start                 */
     uint8_t         enemy_count;  /* at most 2 (ENEMY_COUNT in battle.c)   */
+    MapCell         chest;        /* the treasure chest's cell (a walkable
+                                     one), or MAP_NO_CHEST                 */
 } MapAtlas;
+
+#define MAP_NO_CHEST { 0xFFu, 0xFFu }
 
 typedef struct {
     const uint8_t  *data;         /* w*h tile indices, row by row          */

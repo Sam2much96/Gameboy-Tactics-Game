@@ -87,6 +87,22 @@ the boss uses a burst attack. The GB art is 8×8, so it's drawn in the middle
 of the target's cell, and the target is hidden while it plays (the GB would
 otherwise draw the unit over it).
 
+## Treasure chest
+
+Every map has one treasure chest (`weapons/chest.c`, art from
+`weapons/treasure_chest.c`), as in the Godot version's `treasure_chest.gd`.
+Walking onto or across it tries to open it:
+
+- MP not full: it opens, refills the player's MP and stays open (empty) for
+  the rest of the battle: "MP REFILLED";
+- MP already full: it stays shut, so it's still there for later: "CANNOT
+  OPEN".
+
+Its cell is `chest` in each map's atlas: (2,1) on the desert and grass maps
+(Godot's spot in `main.tscn`), (10,5) in the waterfall's tree roots, (8,1)
+in the dungeon. Godot's spots on its own water and dungeon maps are walls or
+the tree on the GB maps, so those two are new.
+
 ## ROM banks
 
 The ROM is 64 KB: four 16 KB banks. Bank 0 is always readable; banks 1-3
@@ -96,11 +112,11 @@ in another (a `BANKED` function switches the bank for its call). Usage
 
 | Bank | Used | Free | What's in it |
 |---|---|---|---|
-| 0 | 11,755 B (72%) | 4,629 B | Start-up, music player, sound effects, fades, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
-| 1 | 15,700 B (96%) | 684 B | The battle: `battle.c`, grid, pathfinding, units, menus, dialogue strip, sword swing, magic burst |
+| 0 | 13,048 B (80%) | 3,336 B | Start-up, music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 14,959 B (91%) | 1,425 B | The battle: `battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
 | 2 | 12,512 B (76%) | 3,872 B | The title screen and its art; the songs (`sounds/*.mod`) |
-| 3 | 11,103 B (68%) | 5,281 B | All sprite art (`characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
-| Work RAM | 3,136 of 4,096 B (77%) at 0xC000 | 960 B | Variables |
+| 3 | 11,252 B (69%) | 5,132 B | All sprite art (`characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| Work RAM | 3,142 of 4,096 B (77%) at 0xC000 | 954 B | Variables |
 
 Bank 1 is nearly full: new battle code needs something moved out first
 (data to bank 0 or 3, or rules into a bank-3 file with `BANKED` functions,
@@ -140,5 +156,6 @@ it ends up is set by the code, not the export.
 | `characters/Boss_2.c` | `tiles/Boss_2.gbr` | `characters/sprite_art.c` | bank 3 |
 | `characters/Magic_1_fx.c` | `tiles/magic_fx_1.gbr` | `characters/sprite_art.c` | bank 3 |
 | `weapons/weapons.c` | `tiles/weapons.gbr` | `characters/sprite_art.c` | bank 3 |
+| `weapons/treasure_chest.c` | `tiles/treasure_chest.gbr` | `characters/sprite_art.c` | bank 3 |
 | `UI/NarrationUI/NarrationUI.c` | `UI/NarrationUI.gbm` | `UI/NarrationUI/narration.c` | bank 3 |
-| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c`, `weapons/treasure_chest.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm`, `tiles/treasure_chest.gbr` | not used yet | not in the ROM |
+| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm` | not used yet | not in the ROM |

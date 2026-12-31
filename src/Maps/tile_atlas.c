@@ -30,10 +30,16 @@ const uint8_t TILE_FLAGS[TILESET_TILE_COUNT] = {
 
 /* The shared battle tileset, used by every map directly in src/Maps.
    Godot's PLAYER_START is (2,2); the GB keeps the player in the top-left
-   corner and both enemies on (7,7), un-stacked by battle.c. */
+   corner and both enemies on (7,7), un-stacked by battle.c.  The treasure
+   chest is on (2,1), its place in Godot's scenes/main.tscn (Godot's desert
+   and grass maps don't move it); that cell is open on Map_1 and Grass. */
 const MapAtlas DEFAULT_ATLAS = {
     Tileset, TILESET_TILE_COUNT, TILE_FLAGS,
     0, 0u,                 /* no animated tiles */
     { 0u, 0u },            /* player start */
     { 7u, 7u },            /* enemy start  */
+    0,                     /* collision from the tiles above */
+    0,                     /* no background sound */
+    0, 0u,                 /* the usual enemy and boss_1 */
+    { 2u, 1u },            /* treasure chest */
 };

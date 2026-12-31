@@ -22,9 +22,9 @@ static const uint8_t ENEMY_DIR_FRAME[4] = {
     2u,   /* DIR_UP    */
 };
 
-void unit_load_tiles(void)
+void unit_load_tiles(uint8_t boss2)
 {
-    sprite_art_load();   /* player, enemies, bosses, sword, magic */
+    sprite_art_load(boss2);   /* player, enemies, sword, magic, chest */
 }
 
 static void apply_frame(Unit *u)

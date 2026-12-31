@@ -13,6 +13,7 @@
 #include "../characters/unit.h"
 #include "../weapons/weapon_fx.h"
 #include "../weapons/magic_fx.h"
+#include "../weapons/chest.h"
 #include "boss.h"
 #include "../Art/defeated_screen.h"
 #include "../Maps/maps.h"
@@ -88,6 +89,7 @@ static uint8_t   player_won;    // set by end_battle(): 1 = GAME WON, 0 = GAME O
 static uint8_t   current_map = MAP_NONE;   // index into MAPS[]; the next one each round
 
 static Unit         *boss;       // the stage boss on this map, or 0
+static const char   *chest_msg;  // what the chest said during the player's walk
 static BossPhaseInfo boss_phase;
 static uint8_t       boss_anim_timer;
 
@@ -110,6 +112,7 @@ static void world_show(void)
     uint8_t i;
     unit_place(&player);
     for (i = 0u; i < ENEMY_COUNT; i++) unit_place(&enemies[i]);
+    chest_refresh();
     cursor_draw();
 }
 
@@ -120,6 +123,7 @@ static void world_refresh(void)
     uint8_t i;
     unit_refresh(&player);
     for (i = 0u; i < ENEMY_COUNT; i++) unit_refresh(&enemies[i]);
+    chest_refresh();
     cursor_draw();
     weapon_fx_refresh();
     magic_fx_refresh();
@@ -133,6 +137,7 @@ static void world_hide(void)
     cursor_hide();
     weapon_fx_hide();
     magic_fx_hide();
+    chest_hide();
 }
 
 /* Godot's BossUnit._process(): the boss switches between its two sets of
@@ -341,6 +346,12 @@ static void walk_path(Unit *u, const AStarPos *path, uint8_t len)
         }
         // Clear the cell the unit just stepped off.
         if (s >= 2u) grid_restore_cell(path[s - 1u].x, path[s - 1u].y);
+        // Walking onto or across the chest tries to open it (Godot's
+        // _on_player_stepped); only the player opens it.
+        if (u == &player) {
+            const char *m = chest_step(u);
+            if (m) chest_msg = m;
+        }
     }
     grid_restore_cell(path[len - 1u].x, path[len - 1u].y);
     unit_set_anim(u, ANIM_IDLE);
@@ -409,9 +420,14 @@ static void on_confirm(void)
     from_x = move_path[0].x;
     from_y = move_path[0].y;
     grid_show_path(move_path, steps);   // highlight the full route on BKG
+    chest_msg = 0;
     walk_path(&player, move_path, steps);
 
-    if (truncated) {
+    if (chest_msg) {
+        // The chest's line wins over the moves line, as in Godot.
+        menu_set_stats(&player);
+        announce(chest_msg);
+    } else if (truncated) {
         p = ui_str_cat(msg_buf, "MOVED FROM ");
         p = ui_str_u8(p, from_x);  p = ui_str_cat(p, ",");
         p = ui_str_u8(p, from_y);  p = ui_str_cat(p, " TO ");
@@ -680,7 +696,7 @@ static void load_scene(void)
     AStarPos c;
     const MapDef *map = &MAPS[current_map];
     const MapEnemy *roster;
-    uint8_t count, kind;
+    uint8_t count, kind, has_boss2;
 
     // BKG/Window tile data in 0x8800 mode, so the map tileset (BKG tiles
     // 128-255) and the sprites (sprite tiles 0-127) don't share VRAM — see
@@ -696,9 +712,15 @@ static void load_scene(void)
     // Dedicated UI border tiles: 8 tiles at UI_TILE_BASE.
     set_bkg_data(UI_TILE_BASE, 8, UI_Tiles);
 
-    unit_load_tiles();
+    // The dungeon boss's art takes the place of Enemy and Boss_1 in VRAM.
+    has_boss2 = 0u;
+    if (map->atlas->enemies)
+        for (i = 0u; i < map->atlas->enemy_count; i++)
+            if (map->atlas->enemies[i].kind == MAP_UNIT_BOSS_2) has_boss2 = 1u;
+    unit_load_tiles(has_boss2);
     weapon_fx_init();
     magic_fx_init();
+    chest_init(map->atlas->chest);
 
     // The map's tileset at TILE_BASE and each cell's collision from its
     // atlas; drawn below, once the camera knows where the player is.

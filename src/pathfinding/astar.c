@@ -1,4 +1,6 @@
-#pragma bank 1   /* battle scene code lives in ROM bank 1 — see battle/battle.h */
+/* In ROM bank 0 (no bank pragma), which the battle code in bank 1 can call
+   directly; bank 1 has no room left.  Bank 1 stays mapped while it runs, so
+   the walkable-cell callback into grid.c still works. */
 
 #include <string.h>
 #include "astar.h"

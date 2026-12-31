@@ -101,4 +101,7 @@ const MapAtlas waterfall_tiles_atlas = {
                       the step above, (7,14))                          */
     Waterfall_collision,
     &waterfall_sfx,   /* rushing water, the whole round (waterfall_sfx.h) */
+    0, 0u,            /* the usual enemy and boss_1 */
+    { 10u, 5u },      /* treasure chest: in the tree's roots ("something
+                         glints at its roots"); Godot's spot is the tree */
 };

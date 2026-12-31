@@ -13,7 +13,9 @@ A game is four battles, one per map, in order: the desert, the grass plains,
 the waterfall and the dungeon. Each map's part of the story is told in a
 narration box as its battle begins. Walls, rocks, trees and water block
 movement, and both the player's pathfinding and the enemy AI route around
-them; maps bigger than the screen scroll. The dungeon holds the boss, whose
+them; maps bigger than the screen scroll. Each map has a treasure chest
+that refills the player's MP (it won't open while MP is full). The dungeon
+holds the boss, whose
 fight changes as its HP drops. Win a battle and the next map starts; win the
 dungeon and the story ends with `game_won`; lose and it ends with
 `game_over`. Either way a full-screen illustration is shown for 7 seconds,
@@ -214,11 +216,11 @@ in another. Usage (`romusage src/my_game.map -g`, from GBDK's `bin/`):
 
 | Bank | Used | Free | What's in it |
 |---|---|---|---|
-| 0 | 11,755 B (72%) | 4,629 B | Start-up, music player, sound effects, fades, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
-| 1 | 15,700 B (96%) | 684 B | The battle: `battle/battle.c`, grid, pathfinding, units, menus, dialogue strip, sword swing, magic burst |
+| 0 | 13,048 B (80%) | 3,336 B | Start-up, music player, sound effects, fades, A* pathfinding, the map list and every map's atlas, map data and tileset (the battle code and the tile-animation interrupt read them directly), the UI art |
+| 1 | 14,959 B (91%) | 1,425 B | The battle: `battle/battle.c`, grid, units, menus, dialogue strip, sword swing, magic burst, treasure chest |
 | 2 | 12,512 B (76%) | 3,872 B | The title screen and its art; the songs (`sounds/*.mod`) |
-| 3 | 11,103 B (68%) | 5,281 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
-| Work RAM | 3,136 of 4,096 B (77%) at 0xC000 | 960 B | Variables |
+| 3 | 11,252 B (69%) | 5,132 B | All sprite art (`src/characters/sprite_art.c`), the story (`Dialogue/`) and narration box, the boss's rules (`battle/boss.c`), the end screen |
+| Work RAM | 3,142 of 4,096 B (77%) at 0xC000 | 954 B | Variables |
 
 Where each GBTD / GBMB export ends up (paths under `src/`; more in
 [src/README.MD](src/README.MD)):
@@ -255,8 +257,9 @@ it ends up is set by the code, not the export.
 | `characters/Boss_2.c` | `tiles/Boss_2.gbr` | `characters/sprite_art.c` | bank 3 |
 | `characters/Magic_1_fx.c` | `tiles/magic_fx_1.gbr` | `characters/sprite_art.c` | bank 3 |
 | `weapons/weapons.c` | `tiles/weapons.gbr` | `characters/sprite_art.c` | bank 3 |
+| `weapons/treasure_chest.c` | `tiles/treasure_chest.gbr` | `characters/sprite_art.c` | bank 3 |
 | `UI/NarrationUI/NarrationUI.c` | `UI/NarrationUI.gbm` | `UI/NarrationUI/narration.c` | bank 3 |
-| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c`, `weapons/treasure_chest.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm`, `tiles/treasure_chest.gbr` | not used yet | not in the ROM |
+| `UI/SettingsUI.c`, `UI/writerUI/WriterUI.c` | `UI/SettingsUI.gbm`, `UI/WriterUI.gbm` | not used yet | not in the ROM |
 
 ## Project layout
 
@@ -268,7 +271,7 @@ src/
   grid/             grid, scrolling camera, cursor, path highlight, animated tiles
   pathfinding/      A* search
   characters/       units, stats, animation, sprite art, the shared battle tileset
-  weapons/          sword swing and magic burst
+  weapons/          sword swing, magic burst, treasure chest
   UI/               battle menu, status messages, text, pointer, the narration box
   Dialogue/         the story (Dialog.ink) and the ink-to-C converter
   sounds/           songs (.mod), the playlist and sound effects

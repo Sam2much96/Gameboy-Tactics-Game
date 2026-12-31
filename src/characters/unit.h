@@ -41,8 +41,9 @@ typedef struct {
 /* The player's direction × state animation machine (player_anim.c). */
 extern PlayerAnim player_anim;
 
-/* Load Player[], Enemy[] and Boss_1[] into sprite VRAM. */
-void unit_load_tiles(void);
+/* Load the battle's sprite art (characters/sprite_art.c); boss2 = 1 for a
+   map with the dungeon boss, whose art takes the place of Enemy and Boss_1. */
+void unit_load_tiles(uint8_t boss2);
 
 /* Stats are copied from s; hp/mp start full.  Snaps the sprite to (gx,gy).
    tile_base picks an enemy's art (ENEMY_TILE_BASE, BOSS_TILE_BASE); any

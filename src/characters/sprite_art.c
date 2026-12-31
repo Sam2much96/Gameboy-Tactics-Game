@@ -15,13 +15,19 @@
 #include "Magic_1_fx.c"              /* MagicFX[]: 6 8x8 frames */
 #include "../weapons/weapons.h"
 #include "../weapons/weapons.c"      /* Sword[]   */
+#include "../weapons/treasure_chest.h"
+#include "../weapons/treasure_chest.c" /* TreasureChest[]: shut, open */
 
-void sprite_art_load(void) BANKED
+void sprite_art_load(uint8_t boss2) BANKED
 {
     set_sprite_data(PLAYER_TILE_BASE, 16u, Player);
-    set_sprite_data(ENEMY_TILE_BASE,  16u, Enemy);
-    set_sprite_data(BOSS_TILE_BASE,   16u, Boss_1);
-    set_sprite_data(BOSS2_TILE_BASE,  32u, Boss_2);
+    if (boss2) {
+        set_sprite_data(BOSS2_TILE_BASE, 32u, Boss_2);
+    } else {
+        set_sprite_data(ENEMY_TILE_BASE, 16u, Enemy);
+        set_sprite_data(BOSS_TILE_BASE,  16u, Boss_1);
+    }
     set_sprite_data(MAGIC_TILE_BASE,   6u, MagicFX);
     set_sprite_data(WEAPON_TILE_BASE, 32u, Sword);
+    set_sprite_data(CHEST_TILE_BASE,   8u, TreasureChest);
 }

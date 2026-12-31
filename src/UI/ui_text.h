@@ -24,12 +24,13 @@
    Sprites:
    tiles  0- 15:  Player[]               (16 tiles: 4 frames × 4 sub-tiles)
    tiles 16- 23:  PointerSprites[]       ( 8 tiles: 2 frames × 4 sub-tiles)
-   tiles 24- 39:  Enemy[]                (16 tiles: 4 frames × 4 sub-tiles)
-   tiles 40- 71:  Weapons[]              (32 tiles: 8 frames × 4 sub-tiles)
-   tile      72:  grid cursor corner     ( 1 tile, flipped ×4 into a 16×16 box)
-   tiles 73- 88:  Boss_1[]               (16 tiles: 4 frames × 4 sub-tiles)
-   tiles 89-120:  Boss_2[]               (32 tiles: 2 sets × 4 frames × 4)
-   tiles121-126:  MagicFX[]              ( 6 tiles: 6 8×8 frames)
+   tiles 24- 55:  the enemies' art, one of (no battle needs both):
+                    Enemy[] at 24-39 and Boss_1[] at 40-55, or
+                    Boss_2[] at 24-55    (2 sets × 4 frames × 4 sub-tiles)
+   tiles 56- 87:  Weapons[]              (32 tiles: 8 frames × 4 sub-tiles)
+   tile      88:  grid cursor corner     ( 1 tile, flipped ×4 into a 16×16 box)
+   tiles 89- 94:  MagicFX[]              ( 6 tiles: 6 8×8 frames)
+   tiles 95-102:  TreasureChest[]        ( 8 tiles: shut, open × 4 sub-tiles)
    (all loaded by characters/sprite_art.c)
    The _Static_asserts below stop the build if either side outgrows its
    128 tiles.
@@ -46,12 +47,14 @@
 #define PLAYER_TILE_BASE   0u                         /* 4 frames × 4 sub-tiles */
 #define POINTER_TILE_BASE  (PLAYER_TILE_BASE + 16u)
 #define ENEMY_TILE_BASE    (POINTER_TILE_BASE + 8u)   /* 4 frames × 4 sub-tiles */
-#define WEAPON_TILE_BASE   (ENEMY_TILE_BASE + 16u)    /* 8 frames × 4 sub-tiles */
+#define BOSS_TILE_BASE     (ENEMY_TILE_BASE + 16u)    /* 4 frames × 4 sub-tiles */
+#define BOSS2_TILE_BASE    ENEMY_TILE_BASE            /* 2 sets × 4 frames × 4,
+                                                         instead of the two above */
+#define WEAPON_TILE_BASE   (ENEMY_TILE_BASE + 32u)    /* 8 frames × 4 sub-tiles */
 #define CURSOR_TILE_BASE   (WEAPON_TILE_BASE + 32u)
-#define BOSS_TILE_BASE     (CURSOR_TILE_BASE + 1u)    /* 4 frames × 4 sub-tiles */
-#define BOSS2_TILE_BASE    (BOSS_TILE_BASE + 16u)     /* 2 sets × 4 frames × 4  */
-#define MAGIC_TILE_BASE    (BOSS2_TILE_BASE + 32u)    /* 6 8×8 frames          */
-#define SPRITE_TILES_USED  (MAGIC_TILE_BASE + 6u)
+#define MAGIC_TILE_BASE    (CURSOR_TILE_BASE + 1u)    /* 6 8×8 frames          */
+#define CHEST_TILE_BASE    (MAGIC_TILE_BASE + 6u)     /* 2 frames × 4 sub-tiles */
+#define SPRITE_TILES_USED  (CHEST_TILE_BASE + 8u)
 
 /* SDCC only warns on a failed _Static_assert, so these use arrays whose
    size goes negative instead. */
@@ -68,7 +71,9 @@ typedef char battle_sprite_tiles_must_fit_below_128
 #define CURSOR_OAM_BASE   8
 #define POINTER_OAM_BASE  12
 #define ENEMY_OAM_BASE    16
-#define MAGIC_OAM         24   /* after 2 enemies (ENEMY_MAX in battle.c) */
+#define MAGIC_OAM         24   /* after 2 enemies (ENEMY_COUNT in battle.c) */
+#define CHEST_OAM_BASE    25   /* 4 slots; after the units, so one standing
+                                  on the chest is drawn over it */
 
 /* Tile arrays defined in ui_text.c (included from the respective data files). */
 /* In bank 0 (UI/ui_art.c), readable from every bank. */
